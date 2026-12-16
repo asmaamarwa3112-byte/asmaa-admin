@@ -1,0 +1,1197 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'admin_chat_screen.dart';
+
+class AdminExtraTabs {
+  static const Color kPrimary = Color(0xFF880E4F);
+  static const Color kAccent = Color(0xFFD81B60);
+  static const Color kCardPink = Color(0xFFFCE4EC);
+
+  static const List<String> kGovs = [
+    'الكل (جمهورية مصر العربية)',
+    'القاهرة',
+    'الجيزة',
+    'الإسكندرية',
+    'القليوبية',
+    'الدقهلية',
+    'الشرقية',
+    'الغربية',
+    'المنوفية',
+    'البحيرة',
+    'كفر الشيخ',
+    'دمياط',
+    'بورسعيد',
+    'الإسماعيلية',
+    'السويس',
+    'الفيوم',
+    'بني سويف',
+    'المنيا',
+    'أسيوط',
+    'سوهاج',
+    'قنا',
+    'الأقصر',
+    'أسوان',
+    'البحر الأحمر',
+    'الوادي الجديد',
+    'مطروح',
+    'شمال سيناء',
+    'جنوب سيناء',
+  ];
+
+  static bool matchGov(String selectedGov, String? text) {
+    if (selectedGov == 'الكل (جمهورية مصر العربية)') return true;
+    return (text ?? '').contains(selectedGov);
+  }
+
+  static void snack(BuildContext context, String msg, {bool isError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg, style: const TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: isError ? Colors.red.shade700 : Colors.green.shade700,
+      ),
+    );
+  }
+
+  static Future<void> openMapLocation(
+      BuildContext context, dynamic lat, dynamic lng) async {
+    final double? dLat = double.tryParse((lat ?? '').toString());
+    final double? dLng = double.tryParse((lng ?? '').toString());
+    if (dLat == null || dLng == null || (dLat == 0 && dLng == 0)) {
+      snack(context, 'الموقع غير متاح حالياً لهذا الحساب', isError: true);
+      return;
+    }
+    final uri = Uri.parse(
+        'https://google.com');
+    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  }
+
+  // ==================== تبويب متاجر B2B وتسعيرة كل متجر ====================
+  static Widget buildStoresTab({
+    required BuildContext context,
+    required String selectedGov,
+    required VoidCallback onRefresh,
+  }) {
+    return RefreshIndicator(
+      color: kPrimary,
+      onRefresh: () async => onRefresh(),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(14),
+        children: [
+          SizedBox(
+            height: 50,
+            child: ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: kPrimary,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              icon: const Icon(Icons.add_business),
+              label: const Text(
+                'إضافة متجر / مطعم / صيدلية B2B جديدة',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              ),
+              onPressed: () => _addStoreDialog(context),
+            ),
+          ),
+          const SizedBox(height: 12),
+          StreamBuilder<QuerySnapshot>(
+            stream: FirebaseFirestore.instance.collection('stores').snapshots(),
+            builder: (context, snap) {
+              if (!snap.hasData) {
+                return const Center(
+                    child: CircularProgressIndicator(color: kPrimary));
+              }
+              final stores = snap.data!.docs.where((doc) {
+                final s = doc.data() as Map<String, dynamic>;
+                return matchGov(selectedGov,
+                    '${s['governorate'] ?? ''} ${s['address'] ?? ''}');
+              }).toList();
+
+              return Column(
+                children: stores.map((doc) {
+                  final s = doc.data() as Map<String, dynamic>;
+                  final bool active = s['isActive'] != false;
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${s['name'] ?? ''} (${s['category'] ?? ''})',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                    color: kPrimary,
+                                  ),
+                                ),
+                              ),
+                              Switch(
+                                value: active,
+                                activeColor: Colors.green,
+                                onChanged: (v) =>
+                                    doc.reference.update({'isActive': v}),
+                              ),
+                            ],
+                          ),
+                          Text(
+                              'المحافظة: ${s['governorate'] ?? 'غير محدد'} | الهاتف: ${s['phone'] ?? ''}'),
+                          Text('العنوان: ${s['address'] ?? ''}'),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: kPrimary,
+                                  foregroundColor: Colors.white,
+                                ),
+                                icon: const Icon(Icons.price_change, size: 18),
+                                label: const Text('تسعيرة خاصة للمتجر'),
+                                onPressed: () =>
+                                    _editStorePricingDialog(context, doc.id, s),
+                              ),
+                              ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.blue.shade800,
+                                  foregroundColor: Colors.white,
+                                ),
+                                icon: const Icon(Icons.receipt_long, size: 18),
+                                label: const Text('كشف الحساب والرحلات'),
+                                onPressed: () => _showStoreStatement(
+                                    context, doc.id, s['name'] ?? ''),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  static Future<void> _addStoreDialog(BuildContext context) async {
+    final nameCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    final addrCtrl = TextEditingController();
+    final latCtrl = TextEditingController(text: '30.0444');
+    final lngCtrl = TextEditingController(text: '31.2357');
+    String gov = 'القاهرة';
+    String cat = 'مطاعم';
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSt) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('إضافة متجر / صيدلية B2B'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                      controller: nameCtrl,
+                      decoration:
+                          const InputDecoration(labelText: 'اسم المتجر')),
+                  TextField(
+                      controller: phoneCtrl,
+                      keyboardType: TextInputType.phone,
+                      maxLength: 11,
+                      decoration:
+                          const InputDecoration(labelText: 'رقم هاتف الدخول')),
+                  TextField(
+                      controller: passCtrl,
+                      decoration:
+                          const InputDecoration(labelText: 'كلمة المرور')),
+                  DropdownButtonFormField<String>(
+                    value: gov,
+                    decoration: const InputDecoration(labelText: 'المحافظة'),
+                    items: kGovs
+                        .skip(1)
+                        .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                        .toList(),
+                    onChanged: (v) => setSt(() => gov = v!),
+                  ),
+                  TextField(
+                      controller: addrCtrl,
+                      decoration: const InputDecoration(labelText: 'العنوان')),
+                  DropdownButtonFormField<String>(
+                    value: cat,
+                    decoration: const InputDecoration(labelText: 'القسم'),
+                    items: const [
+                      DropdownMenuItem(value: 'مطاعم', child: Text('مطاعم')),
+                      DropdownMenuItem(value: 'صيدليات', child: Text('صيدليات')),
+                      DropdownMenuItem(
+                          value: 'سوبرماركت', child: Text('سوبرماركت')),
+                      DropdownMenuItem(value: 'أخرى', child: Text('أخرى')),
+                    ],
+                    onChanged: (v) => setSt(() => cat = v!),
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: latCtrl,
+                          decoration: const InputDecoration(labelText: 'Lat'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: lngCtrl,
+                          decoration: const InputDecoration(labelText: 'Lng'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: kPrimary,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () async {
+                  final ph = phoneCtrl.text.trim();
+                  if (ph.length < 11 || nameCtrl.text.trim().isEmpty) return;
+                  await FirebaseFirestore.instance
+                      .collection('stores')
+                      .doc(ph)
+                      .set({
+                    'name': nameCtrl.text.trim(),
+                    'phone': ph,
+                    'password': passCtrl.text.trim(),
+                    'governorate': gov,
+                    'address': addrCtrl.text.trim(),
+                    'category': cat,
+                    'lat': double.tryParse(latCtrl.text.trim()) ?? 30.0444,
+                    'lng': double.tryParse(lngCtrl.text.trim()) ?? 31.2357,
+                    'isActive': true,
+                    'createdAt': FieldValue.serverTimestamp(),
+                  });
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  snack(context, 'تم إضافة المتجر B2B بنجاح');
+                },
+                child: const Text('حفظ'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static Future<void> _editStorePricingDialog(
+      BuildContext context, String storeId, Map<String, dynamic> s) async {
+    final t1Km =
+        TextEditingController(text: (s['b2bTier1MaxKm'] ?? '3').toString());
+    final t1Tot =
+        TextEditingController(text: (s['b2bTier1Total'] ?? '').toString());
+    final t1Drv =
+        TextEditingController(text: (s['b2bTier1Driver'] ?? '').toString());
+    final t1Adm =
+        TextEditingController(text: (s['b2bTier1Admin'] ?? '').toString());
+    final t2Km =
+        TextEditingController(text: (s['b2bTier2MaxKm'] ?? '6').toString());
+    final t2Tot =
+        TextEditingController(text: (s['b2bTier2Total'] ?? '').toString());
+    final t2Drv =
+        TextEditingController(text: (s['b2bTier2Driver'] ?? '').toString());
+    final t2Adm =
+        TextEditingController(text: (s['b2bTier2Admin'] ?? '').toString());
+    final t3Tot =
+        TextEditingController(text: (s['b2bTier3Total'] ?? '').toString());
+    final t3Drv =
+        TextEditingController(text: (s['b2bTier3Driver'] ?? '').toString());
+    final t3Adm =
+        TextEditingController(text: (s['b2bTier3Admin'] ?? '').toString());
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text('تسعيرة خاصة: ${s['name'] ?? ''}'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('الشريحة 1 (قريبة):',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+                TextField(
+                    controller: t1Km,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        const InputDecoration(labelText: 'أقصى مسافة (كم)')),
+                Row(
+                  children: [
+                    Expanded(
+                        child: TextField(
+                            controller: t1Tot,
+                            keyboardType: TextInputType.number,
+                            decoration:
+                                const InputDecoration(labelText: 'المتجر'))),
+                    const SizedBox(width: 4),
+                    Expanded(
+                        child: TextField(
+                            controller: t1Drv,
+                            keyboardType: TextInputType.number,
+                            decoration:
+                                const InputDecoration(labelText: 'المندوب'))),
+                    const SizedBox(width: 4),
+                    Expanded(
+                        child: TextField(
+                            controller: t1Adm,
+                            keyboardType: TextInputType.number,
+                            decoration:
+                                const InputDecoration(labelText: 'المدير'))),
+                  ],
+                ),
+                const Divider(),
+                const Text('الشريحة 2 (متوسطة):',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+                TextField(
+                    controller: t2Km,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        const InputDecoration(labelText: 'أقصى مسافة (كم)')),
+                Row(
+                  children: [
+                    Expanded(
+                        child: TextField(
+                            controller: t2Tot,
+                            keyboardType: TextInputType.number,
+                            decoration:
+                                const InputDecoration(labelText: 'المتجر'))),
+                    const SizedBox(width: 4),
+                    Expanded(
+                        child: TextField(
+                            controller: t2Drv,
+                            keyboardType: TextInputType.number,
+                            decoration:
+                                const InputDecoration(labelText: 'المندوب'))),
+                    const SizedBox(width: 4),
+                    Expanded(
+                        child: TextField(
+                            controller: t2Adm,
+                            keyboardType: TextInputType.number,
+                            decoration:
+                                const InputDecoration(labelText: 'المدير'))),
+                  ],
+                ),
+                const Divider(),
+                const Text('الشريحة 3 (بعيدة):',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+                Row(
+                  children: [
+                    Expanded(
+                        child: TextField(
+                            controller: t3Tot,
+                            keyboardType: TextInputType.number,
+                            decoration:
+                                const InputDecoration(labelText: 'المتجر'))),
+                    const SizedBox(width: 4),
+                    Expanded(
+                        child: TextField(
+                            controller: t3Drv,
+                            keyboardType: TextInputType.number,
+                            decoration:
+                                const InputDecoration(labelText: 'المندوب'))),
+                    const SizedBox(width: 4),
+                    Expanded(
+                        child: TextField(
+                            controller: t3Adm,
+                            keyboardType: TextInputType.number,
+                            decoration:
+                                const InputDecoration(labelText: 'المدير'))),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: kPrimary, foregroundColor: Colors.white),
+              onPressed: () async {
+                await FirebaseFirestore.instance
+                    .collection('stores')
+                    .doc(storeId)
+                    .set({
+                  'b2bTier1MaxKm': double.tryParse(t1Km.text) ?? 3,
+                  'b2bTier1Total': double.tryParse(t1Tot.text) ?? 0,
+                  'b2bTier1Driver': double.tryParse(t1Drv.text) ?? 0,
+                  'b2bTier1Admin': double.tryParse(t1Adm.text) ?? 0,
+                  'b2bTier2MaxKm': double.tryParse(t2Km.text) ?? 6,
+                  'b2bTier2Total': double.tryParse(t2Tot.text) ?? 0,
+                  'b2bTier2Driver': double.tryParse(t2Drv.text) ?? 0,
+                  'b2bTier2Admin': double.tryParse(t2Adm.text) ?? 0,
+                  'b2bTier3Total': double.tryParse(t3Tot.text) ?? 0,
+                  'b2bTier3Driver': double.tryParse(t3Drv.text) ?? 0,
+                  'b2bTier3Admin': double.tryParse(t3Adm.text) ?? 0,
+                }, SetOptions(merge: true));
+                if (ctx.mounted) Navigator.pop(ctx);
+                snack(context, 'تم حفظ التسعيرة الخاصة للمتجر');
+              },
+              child: const Text('حفظ'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  static Future<void> _showStoreStatement(
+      BuildContext context, String storeId, String storeName) async {
+    final ordersSnap = await FirebaseFirestore.instance
+        .collection('orders')
+        .where('storeId', isEqualTo: storeId)
+        .get();
+    if (!context.mounted) return;
+
+    final now = DateTime.now();
+    int todayTrips = 0;
+    double totalFees = 0;
+    double totalAdm = 0;
+    final List<Map<String, dynamic>> rows = [];
+
+    for (final d in ordersSnap.docs) {
+      final m = d.data();
+      final dt = (m['createdAt'] as Timestamp?)?.toDate() ?? now;
+      if (dt.year == now.year && dt.month == now.month && dt.day == now.day) {
+        todayTrips++;
+      }
+      final double fee = ((m['deliveryFee'] ?? 0) as num).toDouble();
+      final double adm = ((m['adminCommission'] ?? 0) as num).toDouble();
+      if (m['status'] == 'completed') {
+        totalFees += fee;
+        totalAdm += adm;
+      }
+      rows.add({
+        'date':
+            '${dt.year}/${dt.month}/${dt.day} ${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}',
+        'client': m['clientName'] ?? '',
+        'driver': m['driverName'] ?? 'غير معين',
+        'fee': fee,
+        'status': m['status'] ?? '',
+      });
+    }
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text('كشف حساب: $storeName'),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 360,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('رحلات اليوم: $todayTrips | الإجمالي: ${rows.length} رحلة',
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                Text(
+                    'إجمالي التوصيل: ${totalFees.toInt()} ج | عمولة الإدارة: ${totalAdm.toInt()} ج',
+                    style: const TextStyle(color: Colors.green)),
+                const Divider(),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: rows.length,
+                    itemBuilder: (_, i) {
+                      final r = rows[i];
+                      return ListTile(
+                        dense: true,
+                        title: Text(
+                            '${r['client']} (${r['fee']} ج) - ${r['status']}'),
+                        subtitle:
+                            Text('${r['date']} | الكابتن: ${r['driver']}'),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إغلاق')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ==================== تبويب التسعير والتحكم الكامل ====================
+  static Widget buildPricingTab({
+    required BuildContext context,
+    required VoidCallback onRefresh,
+  }) {
+    return RefreshIndicator(
+      color: kPrimary,
+      onRefresh: () async => onRefresh(),
+      child: StreamBuilder<DocumentSnapshot>(
+        stream: FirebaseFirestore.instance
+            .collection('app_config')
+            .doc('master')
+            .snapshots(),
+        builder: (context, snap) {
+          final cfg = (snap.data?.data() as Map<String, dynamic>?) ?? {};
+          final disabledMap =
+              Map<String, dynamic>.from(cfg['disabledServices'] ?? {});
+
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(14),
+            children: [
+              Card(
+                color: kCardPink,
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('تسعيرة الأقسام الـ 4 المستقلة:',
+                          style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                              color: kPrimary)),
+                      Text(
+                          'طلبات: ${cfg['normalBaseFare'] ?? 20} ج + ${cfg['normalPerKm'] ?? 3} ج/كم'),
+                      Text(
+                          'مشوار: ${cfg['rideBaseFare'] ?? 25} ج + ${cfg['ridePerKm'] ?? 4} ج/كم'),
+                      Text(
+                          'بنوتة: ${cfg['banotaBaseFare'] ?? 30} ج + ${cfg['banotaPerKm'] ?? 5} ج/كم'),
+                      Text(
+                          'شحن: ${cfg['shippingBaseFare'] ?? 40} ج + ${cfg['shippingPerKm'] ?? 6} ج/كم'),
+                      const SizedBox(height: 8),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: kPrimary,
+                            foregroundColor: Colors.white),
+                        onPressed: () => _editServicesPricing(context, cfg),
+                        child: const Text('تعديل أسعار الأقسام الـ 4'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Card(
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      title: const Text('تشغيل قسم توصيل طلبات'),
+                      value: disabledMap['normal'] != true,
+                      onChanged: (v) => _toggleService(context, 'normal', !v),
+                    ),
+                    SwitchListTile(
+                      title: const Text('تشغيل قسم وصلني مشوار'),
+                      value: disabledMap['ride'] != true,
+                      onChanged: (v) => _toggleService(context, 'ride', !v),
+                    ),
+                    SwitchListTile(
+                      title: const Text('تشغيل قسم مشوار بنوتة'),
+                      value: disabledMap['banota'] != true,
+                      onChanged: (v) => _toggleService(context, 'banota', !v),
+                    ),
+                    SwitchListTile(
+                      title: const Text('تشغيل قسم اشحن أي حاجة'),
+                      value: disabledMap['shipping'] != true,
+                      onChanged: (v) => _toggleService(context, 'shipping', !v),
+                    ),
+                  ],
+                ),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.blue.shade800,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14)),
+                icon: const Icon(Icons.edit_note),
+                label: const Text(
+                    'تعديل عمولة المندوب، الواتساب، المحفظة، حول المنصة والإرشادات'),
+                onPressed: () => _editTextsAndNumbers(context, cfg),
+              ),
+              const SizedBox(height: 10),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.teal.shade700,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14)),
+                icon: const Icon(Icons.category),
+                label: const Text('إضافة قسم جديد للعملاء'),
+                onPressed: () => _addCategory(context),
+              ),
+              const SizedBox(height: 12),
+              Center(
+                child: Column(
+                  children: [
+                    const Text('QR Code مشاركة منظومة أسماء المصطفى',
+                        style: TextStyle(
+                            fontWeight: FontWeight.bold, color: kPrimary)),
+                    const SizedBox(height: 6),
+                    Container(
+                      color: Colors.white,
+                      padding: const EdgeInsets.all(8),
+                      child: QrImageView(
+                        data: 'ASMAA_ELMOUSTAFA_APP_OFFICIAL',
+                        version: QrVersions.auto,
+                        size: 130,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  static Future<void> _toggleService(
+      BuildContext context, String key, bool disabled) async {
+    await FirebaseFirestore.instance.collection('app_config').doc('master').set({
+      'disabledServices': {key: disabled}
+    }, SetOptions(merge: true));
+    if (context.mounted) {
+      snack(context, disabled ? 'تم إيقاف القسم' : 'تم تشغيل القسم');
+    }
+  }
+  static Future<void> _editServicesPricing(
+      BuildContext context, Map<String, dynamic> cfg) async {
+    final nB =
+        TextEditingController(text: (cfg['normalBaseFare'] ?? 20).toString());
+    final nK =
+        TextEditingController(text: (cfg['normalPerKm'] ?? 3).toString());
+    final rB =
+        TextEditingController(text: (cfg['rideBaseFare'] ?? 25).toString());
+    final rK =
+        TextEditingController(text: (cfg['ridePerKm'] ?? 4).toString());
+    final bB =
+        TextEditingController(text: (cfg['banotaBaseFare'] ?? 30).toString());
+    final bK =
+        TextEditingController(text: (cfg['banotaPerKm'] ?? 5).toString());
+    final sB =
+        TextEditingController(text: (cfg['shippingBaseFare'] ?? 40).toString());
+    final sK =
+        TextEditingController(text: (cfg['shippingPerKm'] ?? 6).toString());
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تسعيرة الأقسام الـ 4'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                    controller: nB,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        const InputDecoration(labelText: 'طلبات - فتح العداد')),
+                TextField(
+                    controller: nK,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        const InputDecoration(labelText: 'طلبات - سعر الكيلو')),
+                TextField(
+                    controller: rB,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        const InputDecoration(labelText: 'مشوار - فتح العداد')),
+                TextField(
+                    controller: rK,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        const InputDecoration(labelText: 'مشوار - سعر الكيلو')),
+                TextField(
+                    controller: bB,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        const InputDecoration(labelText: 'بنوتة - فتح العداد')),
+                TextField(
+                    controller: bK,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        const InputDecoration(labelText: 'بنوتة - سعر الكيلو')),
+                TextField(
+                    controller: sB,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        const InputDecoration(labelText: 'شحن - فتح العداد')),
+                TextField(
+                    controller: sK,
+                    keyboardType: TextInputType.number,
+                    decoration:
+                        const InputDecoration(labelText: 'شحن - سعر الكيلو')),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: kPrimary, foregroundColor: Colors.white),
+              onPressed: () async {
+                await FirebaseFirestore.instance
+                    .collection('app_config')
+                    .doc('master')
+                    .set({
+                  'normalBaseFare': double.tryParse(nB.text) ?? 20,
+                  'normalPerKm': double.tryParse(nK.text) ?? 3,
+                  'rideBaseFare': double.tryParse(rB.text) ?? 25,
+                  'ridePerKm': double.tryParse(rK.text) ?? 4,
+                  'banotaBaseFare': double.tryParse(bB.text) ?? 30,
+                  'banotaPerKm': double.tryParse(bK.text) ?? 5,
+                  'shippingBaseFare': double.tryParse(sB.text) ?? 40,
+                  'shippingPerKm': double.tryParse(sK.text) ?? 6,
+                }, SetOptions(merge: true));
+                if (ctx.mounted) Navigator.pop(ctx);
+                snack(context, 'تم حفظ أسعار الأقسام الـ 4');
+              },
+              child: const Text('حفظ'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static Future<void> _editTextsAndNumbers(
+      BuildContext context, Map<String, dynamic> cfg) async {
+    final comm = TextEditingController(
+        text: (cfg['adminCommissionPercent'] ?? 15).toString());
+    final bonusT = TextEditingController(
+        text: (cfg['dailyBonusTarget'] ?? 15).toString());
+    final bonusA = TextEditingController(
+        text: (cfg['dailyBonusAmount'] ?? 50).toString());
+    final wa1 = TextEditingController(
+        text: (cfg['supportWhatsapp'] ?? '01275232580').toString());
+    final wa2 = TextEditingController(
+        text: (cfg['supportWhatsapp2'] ?? '').toString());
+    final vc = TextEditingController(
+        text: (cfg['vodafoneCashNumber'] ?? '01108575627').toString());
+    final md =
+        TextEditingController(text: (cfg['maxDriverDebt'] ?? 100).toString());
+    final abt =
+        TextEditingController(text: (cfg['aboutText'] ?? '').toString());
+    final cInst = TextEditingController(
+        text: (cfg['clientInstructionsText'] ?? '').toString());
+    final dInst = TextEditingController(
+        text: (cfg['driverInstructionsText'] ?? '').toString());
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('عمولة المندوب والأرقام والنصوص'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                    controller: comm,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                        labelText: 'نسبة عمولة الإدارة من المندوب (%)')),
+                TextField(
+                    controller: bonusT,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                        labelText: 'تارجت البونص اليومي (رحلات)')),
+                TextField(
+                    controller: bonusA,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                        labelText: 'قيمة البونص اليومي (ج)')),
+                TextField(
+                    controller: wa1,
+                    decoration: const InputDecoration(labelText: 'واتساب 1')),
+                TextField(
+                    controller: wa2,
+                    decoration:
+                        const InputDecoration(labelText: 'واتساب 2 إضافي')),
+                TextField(
+                    controller: vc,
+                    decoration:
+                        const InputDecoration(labelText: 'رقم المحفظة')),
+                TextField(
+                    controller: md,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                        labelText: 'الحد العام للمديونية')),
+                TextField(
+                    controller: abt,
+                    maxLines: 2,
+                    decoration:
+                        const InputDecoration(labelText: 'نص حول المنصة')),
+                TextField(
+                    controller: cInst,
+                    maxLines: 2,
+                    decoration:
+                        const InputDecoration(labelText: 'إرشادات العميل')),
+                TextField(
+                    controller: dInst,
+                    maxLines: 2,
+                    decoration:
+                        const InputDecoration(labelText: 'إرشادات الكابتن')),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: kPrimary, foregroundColor: Colors.white),
+              onPressed: () async {
+                await FirebaseFirestore.instance
+                    .collection('app_config')
+                    .doc('master')
+                    .set({
+                  'adminCommissionPercent':
+                      double.tryParse(comm.text) ?? 15,
+                  'dailyBonusTarget': int.tryParse(bonusT.text) ?? 15,
+                  'dailyBonusAmount': double.tryParse(bonusA.text) ?? 50,
+                  'supportWhatsapp': wa1.text.trim(),
+                  'supportWhatsapp2': wa2.text.trim(),
+                  'vodafoneCashNumber': vc.text.trim(),
+                  'maxDriverDebt': double.tryParse(md.text) ?? 100,
+                  if (abt.text.trim().isNotEmpty) 'aboutText': abt.text.trim(),
+                  if (cInst.text.trim().isNotEmpty)
+                    'clientInstructionsText': cInst.text.trim(),
+                  if (dInst.text.trim().isNotEmpty)
+                    'driverInstructionsText': dInst.text.trim(),
+                }, SetOptions(merge: true));
+                if (ctx.mounted) Navigator.pop(ctx);
+                snack(context, 'تم التحديث على جميع التطبيقات');
+              },
+              child: const Text('حفظ'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static Future<void> _addCategory(BuildContext context) async {
+    final c = TextEditingController();
+    await showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('إضافة قسم جديد'),
+          content: TextField(
+              controller: c,
+              decoration: const InputDecoration(labelText: 'اسم القسم')),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء')),
+            ElevatedButton(
+              onPressed: () async {
+                if (c.text.trim().isEmpty) return;
+                await FirebaseFirestore.instance
+                    .collection('custom_categories')
+                    .add({
+                  'name': c.text.trim(),
+                  'isActive': true,
+                  'createdAt': FieldValue.serverTimestamp(),
+                });
+                if (ctx.mounted) Navigator.pop(ctx);
+                snack(context, 'تم إضافة القسم');
+              },
+              child: const Text('إضافة'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static Widget buildSupportAndSupervisorsTab({
+    required BuildContext context,
+    required bool isOwner,
+    required bool canSupport,
+    required String todayKey,
+    required VoidCallback onRefresh,
+  }) {
+    return RefreshIndicator(
+      color: kPrimary,
+      onRefresh: () async => onRefresh(),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(14),
+        children: [
+          if (isOwner) ...[
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: kPrimary,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14)),
+              icon: const Icon(Icons.person_add_alt_1),
+              label: const Text('إضافة مشرف جديد وتحديد صلاحياته'),
+              onPressed: () => _supervisorDialog(context),
+            ),
+            const SizedBox(height: 10),
+            StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('supervisors')
+                  .snapshots(),
+              builder: (context, snap) {
+                final docs = snap.data?.docs ?? [];
+                return Column(
+                  children: docs.map((doc) {
+                    final m = doc.data() as Map<String, dynamic>;
+                    final daily =
+                        Map<String, dynamic>.from(m['dailyReports'] ?? {});
+                    final rep =
+                        Map<String, dynamic>.from(daily[todayKey] ?? {});
+                    final mins =
+                        (((rep['workSeconds'] ?? 0) as num).toInt()) ~/ 60;
+                    return Card(
+                      color: kCardPink,
+                      child: Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${m['name'] ?? ''} (${doc.id})',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: kPrimary)),
+                            Text(
+                                'اليوم: $mins دقيقة | طلبات: ${rep['ordersHandled'] ?? 0} | كباتن: ${rep['driversApproved'] ?? 0}'),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 6,
+                              children: [
+                                ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.blue.shade800,
+                                      foregroundColor: Colors.white),
+                                  icon:
+                                      const Icon(Icons.location_on, size: 16),
+                                  label: const Text('تتبع موقع المشرف'),
+                                  onPressed: () => openMapLocation(
+                                      context, m['lat'], m['lng']),
+                                ),
+                                OutlinedButton.icon(
+                                  icon: const Icon(Icons.security, size: 16),
+                                  label: const Text('الصلاحيات'),
+                                  onPressed: () => _supervisorDialog(context,
+                                      id: doc.id, data: m),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
+            const Divider(height: 24),
+          ],
+          if (canSupport) ...[
+            const Text('دعم الكباتن:',
+                style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
+            StreamBuilder<QuerySnapshot>(
+              stream:
+                  FirebaseFirestore.instance.collection('drivers').snapshots(),
+              builder: (context, snap) {
+                return Column(
+                  children: (snap.data?.docs ?? []).map((d) {
+                    final m = d.data() as Map<String, dynamic>;
+                    return ListTile(
+                      leading: const Icon(Icons.two_wheeler, color: kPrimary),
+                      title: Text(m['name'] ?? d.id),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => AdminChatScreen(
+                            chatDocPath: 'driver_support/${d.id}/messages',
+                            title: 'دعم: ${m['name'] ?? d.id}',
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
+            const Divider(),
+            const Text('دعم العملاء:',
+                style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
+            StreamBuilder<QuerySnapshot>(
+              stream:
+                  FirebaseFirestore.instance.collection('clients').snapshots(),
+              builder: (context, snap) {
+                return Column(
+                  children: (snap.data?.docs ?? []).map((d) {
+                    final m = d.data() as Map<String, dynamic>;
+                    return ListTile(
+                      leading: const Icon(Icons.person, color: kAccent),
+                      title: Text(m['name'] ?? d.id),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => AdminChatScreen(
+                            chatDocPath: 'client_support/${d.id}/messages',
+                            title: 'عميل: ${m['name'] ?? d.id}',
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static Future<void> _supervisorDialog(BuildContext context,
+      {String? id, Map<String, dynamic>? data}) async {
+    final nameC =
+        TextEditingController(text: (data?['name'] ?? '').toString());
+    final phoneC = TextEditingController(text: id ?? '');
+    final passC =
+        TextEditingController(text: (data?['password'] ?? '').toString());
+    final perms = Map<String, dynamic>.from(data?['permissions'] ?? {});
+    bool pAll = perms['all'] == true;
+    bool pOps = perms['operations'] == true;
+    bool pDrv = perms['drivers'] == true;
+    bool pStr = perms['stores'] == true;
+    bool pPrc = perms['pricing'] == true;
+    bool pSup = perms['support'] ?? true;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSt) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: Text(id == null ? 'إضافة مشرف جديد' : 'صلاحيات المشرف'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                      controller: nameC,
+                      decoration: const InputDecoration(labelText: 'الاسم')),
+                  TextField(
+                      controller: phoneC,
+                      enabled: id == null,
+                      keyboardType: TextInputType.phone,
+                      maxLength: 11,
+                      decoration: const InputDecoration(labelText: 'الهاتف')),
+                  TextField(
+                      controller: passC,
+                      decoration:
+                          const InputDecoration(labelText: 'كلمة المرور')),
+                  CheckboxListTile(
+                      title: const Text('كل الصلاحيات'),
+                      value: pAll,
+                      onChanged: (v) => setSt(() => pAll = v ?? false)),
+                  CheckboxListTile(
+                      title: const Text('العمليات'),
+                      value: pOps,
+                      onChanged: (v) => setSt(() => pOps = v ?? false)),
+                  CheckboxListTile(
+                      title: const Text('الكباتن والإيصالات'),
+                      value: pDrv,
+                      onChanged: (v) => setSt(() => pDrv = v ?? false)),
+                  CheckboxListTile(
+                      title: const Text('متاجر B2B'),
+                      value: pStr,
+                      onChanged: (v) => setSt(() => pStr = v ?? false)),
+                  CheckboxListTile(
+                      title: const Text('التسعير والإعدادات'),
+                      value: pPrc,
+                      onChanged: (v) => setSt(() => pPrc = v ?? false)),
+                  CheckboxListTile(
+                      title: const Text('الدعم الفني'),
+                      value: pSup,
+                    onChanged: (v) => setSt(() => pSup = v ?? false)),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('إلغاء')),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: kPrimary, foregroundColor: Colors.white),
+                onPressed: () async {
+                  final ph = phoneC.text.trim();
+                  if (ph.length < 11 || nameC.text.trim().isEmpty) return;
+                  await FirebaseFirestore.instance
+                      .collection('supervisors')
+                      .doc(ph)
+                      .set({
+                    'name': nameC.text.trim(),
+                    'phone': ph,
+                    'password': passC.text.trim(),
+                    'isActive': true,
+                    'permissions': {
+                      'all': pAll,
+                      'operations': pOps,
+                      'drivers': pDrv,
+                      'stores': pStr,
+                      'pricing': pPrc,
+                      'support': pSup,
+                    },
+                  }, SetOptions(merge: true));
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  snack(context, 'تم حفظ المشرف وصلاحياته');
+                },
+                child: const Text('حفظ'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
