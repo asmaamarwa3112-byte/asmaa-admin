@@ -1,6 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/admin_home_screen.dart';
 
@@ -70,9 +73,18 @@ class AdminAuthGate extends StatefulWidget {
 
 class _AdminAuthGateState extends State<AdminAuthGate> {
   static const Color kPrimary = Color(0xFF880E4F);
+  static const Color kAccent = Color(0xFFD81B60);
+
+  bool _isSupervisorMode = false;
+  final _phoneCtrl = TextEditingController();
   final _pinCtrl = TextEditingController();
+
   bool _unlocked = false;
   bool _loading = true;
+  String _role = 'owner';
+  String _staffId = 'OWNER';
+  String _staffName = 'المدير العام';
+  Map<String, dynamic> _permissions = {'all': true};
 
   @override
   void initState() {
@@ -85,25 +97,118 @@ class _AdminAuthGateState extends State<AdminAuthGate> {
     if (mounted) {
       setState(() {
         _unlocked = prefs.getBool('admin_unlocked_v1') == true;
+        _role = prefs.getString('staff_role') ?? 'owner';
+        _staffId = prefs.getString('staff_id') ?? 'OWNER';
+        _staffName = prefs.getString('staff_name') ?? 'المدير العام';
         _loading = false;
       });
     }
   }
 
+  /// نفس أذونات وإشعارات الكابتن للمشرفين والدعم الفني
+  Future<bool> _ensureSupervisorPermissions() async {
+    await [
+      Permission.location,
+      Permission.camera,
+      Permission.microphone,
+      Permission.notification,
+      Permission.phone,
+      Permission.ignoreBatteryOptimizations,
+    ].request();
+    final always = await Permission.locationAlways.request();
+    final gpsOn = await Geolocator.isLocationServiceEnabled();
+    if (!gpsOn) {
+      await Geolocator.openLocationSettings();
+      return false;
+    }
+    if (!always.isGranted) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'إلزامي: اختر (السماح طوال الوقت) للموقع لتفعيل حساب المشرف',
+            ),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+      await openAppSettings();
+      return false;
+    }
+    return true;
+  }
+
   Future<void> _login() async {
     final code = _pinCtrl.text.trim();
-    if (code == '31121992' || code == '01275232580' || code == '01108575627') {
+    if (!_isSupervisorMode) {
+      if (code == '31121992' || code == '01275232580' || code == '01108575627') {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool('admin_unlocked_v1', true);
+        await prefs.setString('staff_role', 'owner');
+        await prefs.setString('staff_id', 'OWNER');
+        await prefs.setString('staff_name', 'المدير العام');
+        if (mounted) {
+          setState(() {
+            _unlocked = true;
+            _role = 'owner';
+            _staffId = 'OWNER';
+            _staffName = 'المدير العام';
+            _permissions = {'all': true};
+          });
+        }
+      } else {
+        _showErr('كلمة مرور المدير العام غير صحيحة');
+      }
+    } else {
+      final phone = _phoneCtrl.text.trim();
+      if (phone.length < 11 || code.isEmpty) {
+        _showErr('يرجى إدخال رقم هاتف المشرف وكلمة المرور');
+        return;
+      }
+      final okPerm = await _ensureSupervisorPermissions();
+      if (!okPerm) return;
+
+      final doc = await FirebaseFirestore.instance
+          .collection('supervisors')
+          .doc(phone)
+          .get();
+      if (!doc.exists) {
+        _showErr('هذا الرقم غير مسجل كمشرف لدى الإدارة');
+        return;
+      }
+      final d = doc.data()!;
+      if (d['isActive'] == false) {
+        _showErr('تم إيقاف حساب المشرف من المدير العام');
+        return;
+      }
+      if ((d['password'] ?? '').toString() != code) {
+        _showErr('كلمة مرور المشرف غير صحيحة');
+        return;
+      }
+
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('admin_unlocked_v1', true);
-      if (mounted) setState(() => _unlocked = true);
-    } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('كلمة مرور الإدارة غير صحيحة'),
-          backgroundColor: Colors.red,
-        ),
-      );
+      await prefs.setString('staff_role', 'supervisor');
+      await prefs.setString('staff_id', phone);
+      await prefs.setString('staff_name', (d['name'] ?? 'مشرف').toString());
+
+      if (mounted) {
+        setState(() {
+          _unlocked = true;
+          _role = 'supervisor';
+          _staffId = phone;
+          _staffName = (d['name'] ?? 'مشرف').toString();
+          _permissions = Map<String, dynamic>.from(d['permissions'] ?? {});
+        });
+      }
     }
+  }
+
+  void _showErr(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(msg), backgroundColor: Colors.red),
+    );
   }
 
   @override
@@ -113,7 +218,14 @@ class _AdminAuthGateState extends State<AdminAuthGate> {
         body: Center(child: CircularProgressIndicator(color: kPrimary)),
       );
     }
-    if (_unlocked) return const AdminHomeScreen();
+    if (_unlocked) {
+      return AdminHomeScreen(
+        role: _role,
+        staffId: _staffId,
+        staffName: _staffName,
+        initialPermissions: _permissions,
+      );
+    }
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -123,10 +235,10 @@ class _AdminAuthGateState extends State<AdminAuthGate> {
           backgroundColor: kPrimary,
           foregroundColor: Colors.white,
           centerTitle: true,
-          title: const Text('لوحة تحكم إدارة أسماء المصطفى'),
+          title: const Text('إدارة ودعم أسماء المصطفى'),
         ),
         body: Center(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -147,21 +259,39 @@ class _AdminAuthGateState extends State<AdminAuthGate> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                const Text(
-                  'دخول الإدارة العليا',
-                  style: TextStyle(
+                Text(
+                  _isSupervisorMode
+                      ? 'دخول المشرفين والدعم الفني'
+                      : 'دخول الإدارة العليا',
+                  style: const TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
                     color: kPrimary,
                   ),
                 ),
                 const SizedBox(height: 16),
+                if (_isSupervisorMode) ...[
+                  TextField(
+                    controller: _phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    maxLength: 11,
+                    decoration: InputDecoration(
+                      labelText: 'رقم هاتف المشرف',
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 TextField(
                   controller: _pinCtrl,
                   obscureText: true,
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
-                    labelText: 'كلمة مرور المدير',
+                    labelText: 'كلمة المرور',
                     filled: true,
                     fillColor: Colors.white,
                     border: OutlineInputBorder(
@@ -182,12 +312,41 @@ class _AdminAuthGateState extends State<AdminAuthGate> {
                       ),
                     ),
                     onPressed: _login,
-                    child: const Text(
-                      'فتح لوحة الإدارة',
-                      style:
-                          TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    child: Text(
+                      _isSupervisorMode
+                          ? 'دخول لوحة المشرفين'
+                          : 'فتح لوحة الإدارة',
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                   ),
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 46),
+                    side: const BorderSide(color: kAccent),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(25),
+                    ),
+                  ),
+                  icon: Icon(
+                    _isSupervisorMode
+                        ? Icons.admin_panel_settings
+                        : Icons.support_agent,
+                    color: kAccent,
+                  ),
+                  label: Text(
+                    _isSupervisorMode
+                        ? 'العودة لدخول المدير العام'
+                        : 'دخول المشرفين والدعم الفني',
+                    style: const TextStyle(
+                      color: kAccent,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  onPressed: () =>
+                      setState(() => _isSupervisorMode = !_isSupervisorMode),
                 ),
               ],
             ),
