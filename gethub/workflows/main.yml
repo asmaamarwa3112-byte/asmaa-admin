@@ -22,14 +22,24 @@ jobs:
         with:
           channel: 'stable'
 
-      - name: Configure Android & Copy Assets
+      - name: Configure Android & Generate Alert Sound
         run: |
           flutter create --org com.asmaa.admin --project-name asmaa_admin .
           mkdir -p assets android/app
           if [ -f logo.png ]; then cp logo.png assets/logo.png; fi
-          if [ -f alert.mp3 ]; then cp alert.mp3 assets/alert.mp3; fi
           python3 -c '
-          import re
+          import wave, math, struct, re
+          with wave.open("assets/alert.mp3", "w") as w:
+              w.setnchannels(1)
+              w.setsampwidth(2)
+              w.setframerate(22050)
+              frames = bytearray()
+              for i in range(22050 * 2):
+                  freq = 880 if (i // 3500) % 2 == 0 else 1174
+                  val = int(28000 * math.sin(2 * math.pi * freq * i / 22050))
+                  frames.extend(struct.pack("<h", val))
+              w.writeframes(frames)
+
           with open("android/app/build.gradle.kts", "r") as f:
               gt = f.read()
           gt = gt.replace("flutter.compileSdkVersion", "37")
@@ -46,15 +56,20 @@ jobs:
           mt = mt.replace("android:label=\"asmaa_admin\"", "android:label=\"إدارة أسماء المصطفى\"")
           perms = """
               <uses-permission android:name="android.permission.INTERNET"/>
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+              <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
               <uses-permission android:name="android.permission.CAMERA"/>
               <uses-permission android:name="android.permission.RECORD_AUDIO"/>
               <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
               <uses-permission android:name="android.permission.CALL_PHONE"/>
               <uses-permission android:name="android.permission.VIBRATE"/>
+              <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
               <queries>
                   <package android:name="com.whatsapp"/>
                   <package android:name="com.whatsapp.w4b"/>
                   <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="whatsapp"/></intent>
+                  <intent><action android:name="android.intent.action.VIEW"/><data android:scheme="geo"/></intent>
                   <intent><action android:name="android.intent.action.DIAL"/><data android:scheme="tel"/></intent>
               </queries>
           """
@@ -76,4 +91,3 @@ jobs:
         with:
           name: asmaa-admin-apk
           path: build/app/outputs/flutter-apk/app-release.apk
-
