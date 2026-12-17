@@ -702,6 +702,17 @@ class AdminExtraTabs {
                 label: const Text('إضافة قسم جديد للعملاء'),
                 onPressed: () => _addCategory(context),
               ),
+                      const SizedBox(height: 10),
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.green.shade800,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+          ),
+          icon: const Icon(Icons.account_balance_wallet),
+          label: const Text('تقرير أرباح الإدارة وتقفيل الشهر المفصل'),
+          onPressed: () => _showAdminProfitReport(context),
+        ),
               const SizedBox(height: 12),
               Center(
                 child: Column(
@@ -723,6 +734,196 @@ class AdminExtraTabs {
                 ),
               ),
             ],
+          );
+        },
+      ),
+    );
+  }
+  static Future<void> _showAdminProfitReport(BuildContext context) async {
+    final now = DateTime.now();
+    DateTime startDate = DateTime(now.year, now.month, 1);
+    DateTime endDate = DateTime(now.year, now.month, now.day, 23, 59, 59);
+
+    final ordersSnap = await FirebaseFirestore.instance
+        .collection('orders')
+        .where('status', isEqualTo: 'completed')
+        .get();
+    final driversSnap =
+        await FirebaseFirestore.instance.collection('drivers').get();
+    if (!context.mounted) return;
+
+    double totalDriversDebt = 0;
+    for (final d in driversSnap.docs) {
+      totalDriversDebt += ((d.data()['debtBalance'] ?? 0) as num).toDouble();
+    }
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSt) {
+          double normalProfit = 0, rideProfit = 0, b2bProfit = 0;
+          double totalDistanceFees = 0, totalSurgeFees = 0, totalWaitFees = 0;
+          int normalCount = 0, rideCount = 0, b2bCount = 0;
+          final List<Map<String, dynamic>> filteredOrders = [];
+
+          for (final doc in ordersSnap.docs) {
+            final o = doc.data();
+            final dt = (o['createdAt'] as Timestamp?)?.toDate();
+            if (dt == null || dt.isBefore(startDate) || dt.isAfter(endDate)) {
+              continue;
+            }
+            final adm = ((o['adminCommission'] ?? 0) as num).toDouble();
+            final fee = ((o['deliveryFee'] ?? 0) as num).toDouble();
+            final surge = ((o['surgeFee'] ?? 0) as num).toDouble();
+            final wait = ((o['waitingFee'] ?? 0) as num).toDouble();
+            final cat = (o['category'] ?? o['serviceType'] ?? '').toString();
+
+            totalDistanceFees += fee;
+            totalSurgeFees += surge;
+            totalWaitFees += wait;
+
+            if ((o['storeId'] ?? '').toString().isNotEmpty || cat == 'b2b') {
+              b2bProfit += adm;
+              b2bCount++;
+            } else if (cat.contains('مشوار') ||
+                cat.contains('بنوتة') ||
+                cat.contains('اشحن') ||
+                cat == 'ride' ||
+                cat == 'banota' ||
+                cat == 'shipping') {
+              rideProfit += adm;
+              rideCount++;
+            } else {
+              normalProfit += adm;
+              normalCount++;
+            }
+
+            filteredOrders.add({
+              'id': doc.id.substring(0, doc.id.length > 6 ? 6 : doc.id.length),
+              'cat': cat.isEmpty ? 'طلب' : cat,
+              'driver': o['driverName'] ?? 'غير محدد',
+              'fee': fee,
+              'adm': adm,
+              'date': '${dt.year}/${dt.month}/${dt.day}',
+            });
+          }
+
+          final netAdminProfit = normalProfit + rideProfit + b2bProfit;
+
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
+              title: const Text('أرباح الإدارة وتقفيل الشهر'),
+              content: SizedBox(
+                width: double.maxFinite,
+                height: 460,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: ctx,
+                                initialDate: startDate,
+                                firstDate: DateTime(2024),
+                                lastDate: DateTime(2030),
+                              );
+                              if (picked != null) {
+                                setSt(() => startDate = DateTime(
+                                    picked.year, picked.month, picked.day));
+                              }
+                            },
+                            child: Text(
+                                'من: ${startDate.year}/${startDate.month}/${startDate.day}'),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: ctx,
+                                initialDate: endDate,
+                                firstDate: DateTime(2024),
+                                lastDate: DateTime(2030),
+                              );
+                              if (picked != null) {
+                                setSt(() => endDate = DateTime(picked.year,
+                                    picked.month, picked.day, 23, 59, 59));
+                              }
+                            },
+                            child: Text(
+                                'إلى: ${endDate.year}/${endDate.month}/${endDate.day}'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: kCardPink,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'صافي ربح الإدارة للفترة: ${netAdminProfit.toStringAsFixed(1)} ج',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                                color: kPrimary),
+                          ),
+                          const Divider(height: 10),
+                          Text('• أرباح الطلبات العادية ($normalCount): ${normalProfit.toStringAsFixed(1)} ج'),
+                          Text('• أرباح المشاوير والشحن ($rideCount): ${rideProfit.toStringAsFixed(1)} ج'),
+                          Text('• أرباح متاجر B2B ($b2bCount): ${b2bProfit.toStringAsFixed(1)} ج'),
+                          Text('• إجمالي إضافات الذروة والمطر: ${totalSurgeFees.toStringAsFixed(1)} ج'),
+                          Text('• إجمالي الانتظار والزحام: ${totalWaitFees.toStringAsFixed(1)} ج'),
+                          Text(
+                            '• مديونيات المناديب المعلقة حالياً: ${totalDriversDebt.toStringAsFixed(1)} ج',
+                            style: TextStyle(
+                                color: Colors.red.shade800,
+                                fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text('تفاصيل أرباح كل طلب:',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                    const Divider(height: 6),
+                    Expanded(
+                      child: filteredOrders.isEmpty
+                          ? const Center(child: Text('لا توجد طلبات مكتملة في هذه الفترة'))
+                          : ListView.builder(
+                              itemCount: filteredOrders.length,
+                              itemBuilder: (_, i) {
+                                final item = filteredOrders[i];
+                                return ListTile(
+                                  dense: true,
+                                  title: Text(
+                                      '#${item['id']} (${item['cat']}) - ربح الإدارة: ${item['adm']} ج'),
+                                  subtitle: Text(
+                                      'الكابتن: ${item['driver']} | الإجمالي: ${item['fee']} ج | ${item['date']}'),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('إغلاق'),
+                ),
+              ],
+            ),
           );
         },
       ),
@@ -754,12 +955,31 @@ class AdminExtraTabs {
         TextEditingController(text: (cfg['banotaPerKm'] ?? 5).toString());
     final sB =
         TextEditingController(text: (cfg['shippingBaseFare'] ?? 40).toString());
+    final sB =
+        TextEditingController(text: (cfg['shippingBaseFare'] ?? 40).toString());
     final sK =
         TextEditingController(text: (cfg['shippingPerKm'] ?? 6).toString());
+    final peakPct =
+        TextEditingController(text: (cfg['peakPercent'] ?? 15).toString());
+    final rainPct =
+        TextEditingController(text: (cfg['rainPercent'] ?? 20).toString());
+    final busyPct =
+        TextEditingController(text: (cfg['busyPercent'] ?? 15).toString());
+    final freeWaitCtrl =
+        TextEditingController(text: (cfg['freeWaitMinutes'] ?? 5).toString());
+    final waitRateCtrl =
+        TextEditingController(text: (cfg['waitingPerMinute'] ?? 1.5).toString());
+    final trafficRateCtrl =
+        TextEditingController(text: (cfg['trafficPerMinute'] ?? 1.0).toString());
+
+    bool isPeak = cfg['isPeakActive'] == true;
+    bool isRain = cfg['isRainActive'] == true;
+    bool isBusy = cfg['isBusyActive'] == true;
 
     await showDialog(
       context: context,
-      builder: (ctx) => Directionality(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSt) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
           title: const Text('تسعيرة الأقسام الـ 4'),
@@ -803,13 +1023,74 @@ class AdminExtraTabs {
                     decoration:
                         const InputDecoration(labelText: 'شحن - فتح العداد')),
                 TextField(
-                    controller: sK,
-                    keyboardType: TextInputType.number,
-                    decoration:
-                        const InputDecoration(labelText: 'شحن - سعر الكيلو')),
-              ],
-            ),
+                controller: sK,
+                keyboardType: TextInputType.number,
+                decoration:
+                    const InputDecoration(labelText: 'شحن - سعر الكيلو'),
+              ),
+              const Divider(height: 20),
+              const Text('حالات الذروة والطقس والضغط:',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('تفعيل وقت الذروة'),
+                value: isPeak,
+                onChanged: (v) => setSt(() => isPeak = v),
+              ),
+              TextField(
+                controller: peakPct,
+                keyboardType: TextInputType.number,
+                decoration:
+                    const InputDecoration(labelText: 'نسبة زيادة وقت الذروة %'),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('تفعيل وقت المطر'),
+                value: isRain,
+                onChanged: (v) => setSt(() => isRain = v),
+              ),
+              TextField(
+                controller: rainPct,
+                keyboardType: TextInputType.number,
+                decoration:
+                    const InputDecoration(labelText: 'نسبة زيادة وقت المطر %'),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('تفعيل وقت ضغط الشغل'),
+                value: isBusy,
+                onChanged: (v) => setSt(() => isBusy = v),
+              ),
+              TextField(
+                controller: busyPct,
+                keyboardType: TextInputType.number,
+                decoration:
+                    const InputDecoration(labelText: 'نسبة زيادة ضغط الشغل %'),
+              ),
+              const Divider(height: 20),
+              const Text('تسعيرة الانتظار والزحام (للمشاوير والشحن):',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+              TextField(
+                controller: freeWaitCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                    labelText: 'دقائق الانتظار المجانية'),
+              ),
+              TextField(
+                controller: waitRateCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                    labelText: 'سعر دقيقة الانتظار الإضافية (ج)'),
+              ),
+              TextField(
+                controller: trafficRateCtrl,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                    labelText: 'سعر دقيقة الزحام المروري (ج)'),
+              ),
+            ],
           ),
+        ),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(ctx),
@@ -828,18 +1109,31 @@ class AdminExtraTabs {
                   'ridePerKm': double.tryParse(rK.text) ?? 4,
                   'banotaBaseFare': double.tryParse(bB.text) ?? 30,
                   'banotaPerKm': double.tryParse(bK.text) ?? 5,
-                  'shippingBaseFare': double.tryParse(sB.text) ?? 40,
-                  'shippingPerKm': double.tryParse(sK.text) ?? 6,
-                }, SetOptions(merge: true));
-                if (ctx.mounted) Navigator.pop(ctx);
-                snack(context, 'تم حفظ أسعار الأقسام الـ 4');
-              },
-              child: const Text('حفظ'),
-            ),
-          ],
+              'shippingBaseFare': double.tryParse(sB.text) ?? 40,
+              'shippingPerKm': double.tryParse(sK.text) ?? 6,
+              'isPeakActive': isPeak,
+              'peakPercent': double.tryParse(peakPct.text) ?? 15,
+              'isRainActive': isRain,
+              'rainPercent': double.tryParse(rainPct.text) ?? 20,
+              'isBusyActive': isBusy,
+              'busyPercent': double.tryParse(busyPct.text) ?? 15,
+              'isSurgeActive': isPeak || isRain || isBusy,
+              'surgePercent': (isPeak ? (double.tryParse(peakPct.text) ?? 15) : 0) +
+                  (isRain ? (double.tryParse(rainPct.text) ?? 20) : 0) +
+                  (isBusy ? (double.tryParse(busyPct.text) ?? 15) : 0),
+              'freeWaitMinutes': int.tryParse(freeWaitCtrl.text) ?? 5,
+              'waitingPerMinute': double.tryParse(waitRateCtrl.text) ?? 1.5,
+              'trafficPerMinute': double.tryParse(trafficRateCtrl.text) ?? 1.0,
+            }, SetOptions(merge: true));
+            if (ctx.mounted) Navigator.pop(ctx);
+            snack(context, 'تم حفظ التسعيرة وحالات الذروة والانتظار');
+          },
+          child: const Text('حفظ'),
         ),
+      ],
+    ),
       ),
-    );
+  );
   }
 
   static Future<void> _editTextsAndNumbers(
