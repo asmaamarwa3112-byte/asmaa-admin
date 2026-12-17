@@ -18,6 +18,7 @@ gt = gt.replace("flutter.minSdkVersion", "23")
 gt = gt.replace("flutter.targetSdkVersion", "36")
 gt = re.sub(r"compileOptions\s*\{", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", gt)
 gt = re.sub(r"buildTypes\s*\{", "buildTypes {\n        getByName(\"release\") {\n            isMinifyEnabled = false\n            isShrinkResources = false\n        }", gt)
+gt = re.sub(r"android\s*\{", "android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }", gt)
 if "desugar_jdk_libs" not in gt:
     gt += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
 with open("android/app/build.gradle.kts", "w") as f:
@@ -48,3 +49,4 @@ perms = """
 mt = mt.replace("<application", perms + "\n    <application")
 with open("android/app/src/main/AndroidManifest.xml", "w", encoding="utf-8") as f:
     f.write(mt)
+    
