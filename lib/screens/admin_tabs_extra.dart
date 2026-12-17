@@ -1070,13 +1070,86 @@ class AdminExtraTabs {
                                   onPressed: () => openMapLocation(
                                       context, m['lat'], m['lng']),
                                 ),
-                                OutlinedButton.icon(
-                                  icon: const Icon(Icons.security, size: 16),
-                                  label: const Text('الصلاحيات'),
-                                  onPressed: () => _supervisorDialog(context,
-                                      id: doc.id, data: m),
+                         if (isOwner) ...[
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.security, size: 16),
+                            label: const Text('الصلاحيات'),
+                            onPressed: () => _supervisorDialog(context,
+                                id: doc.id, data: m),
+                          ),
+                          OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: (m['isActive'] == false)
+                                  ? Colors.green
+                                  : Colors.orange.shade800,
+                            ),
+                            icon: Icon(
+                              (m['isActive'] == false)
+                                  ? Icons.check_circle
+                                  : Icons.block,
+                              size: 16,
+                            ),
+                            label: Text((m['isActive'] == false)
+                                ? 'فك الحظر'
+                                : 'حظر المشرف'),
+                            onPressed: () async {
+                              final currentActive = m['isActive'] != false;
+                              await doc.reference
+                                  .update({'isActive': !currentActive});
+                              if (context.mounted) {
+                                snack(
+                                    context,
+                                    currentActive
+                                        ? 'تم حظر المشرف وإيقاف حسابه'
+                                        : 'تم فك الحظر عن المشرف');
+                              }
+                            },
+                          ),
+                          ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.red.shade700,
+                              foregroundColor: Colors.white,
+                            ),
+                            icon: const Icon(Icons.delete_forever, size: 16),
+                            label: const Text('حذف نهائي'),
+                            onPressed: () async {
+                              final confirm = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => Directionality(
+                                  textDirection: TextDirection.rtl,
+                                  child: AlertDialog(
+                                    title: const Text('تأكيد حذف المشرف'),
+                                    content: Text(
+                                        'هل أنت متأكد من حذف المشرف "${m['name'] ?? ''}" نهائياً؟ لا يمكن التراجع عن هذا الإجراء.'),
+                                    actions: [
+                                      TextButton(
+                                        onPressed: () =>
+                                            Navigator.pop(ctx, false),
+                                        child: const Text('إلغاء'),
+                                      ),
+                                      ElevatedButton(
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: Colors.red,
+                                          foregroundColor: Colors.white,
+                                        ),
+                                        onPressed: () =>
+                                            Navigator.pop(ctx, true),
+                                        child: const Text('نعم، حذف'),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ],
+                              );
+                              if (confirm == true) {
+                                await doc.reference.delete();
+                                if (context.mounted) {
+                                  snack(context, 'تم حذف المشرف نهائياً');
+                                }
+                              }
+                            },
+                          ),
+                        ],
+                      ],
                             ),
                           ],
                         ),
