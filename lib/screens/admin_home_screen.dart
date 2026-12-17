@@ -159,7 +159,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           _notifyAdmin(
             'تم إلغاء طلب!',
             'ألغى ${data['clientName'] ?? 'العميل'} الطلب #${change.doc.id.substring(0, 5)}',
-            } 
+        );
+       } 
       }
     });
 
