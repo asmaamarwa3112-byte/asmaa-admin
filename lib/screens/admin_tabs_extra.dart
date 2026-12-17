@@ -1129,8 +1129,9 @@ class AdminExtraTabs {
           child: const Text('حفظ'),
         ),
       ],
+     ),
     ),
-      ),
+   ),
   );
   }
 
