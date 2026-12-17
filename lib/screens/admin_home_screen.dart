@@ -635,17 +635,56 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                     ? 'تعديل الزون / المديونية / B2B'
                                     : 'اعتماد وتفعيل'),
                               ),
-                              OutlinedButton(
-                                onPressed: () => doc.reference
-                                    .update({'isBlocked': !blocked}),
-                                child: Text(blocked ? 'فك الحظر' : 'إيقاف'),
-                              ),
-                           if (_isOwner)
-                           OutlinedButton(
-                                onPressed: () =>
-                                    doc.reference.update({'debtBalance': 0.0}),
-                                child: const Text('تصفير المديونية'),
-                              ),
+        if (_isOwner) ...[
+  OutlinedButton(
+    style: OutlinedButton.styleFrom(
+      foregroundColor: blocked ? Colors.green : Colors.orange.shade800,
+    ),
+    onPressed: () => doc.reference.update({'isBlocked': !blocked}),
+    child: Text(blocked ? 'فك الحظر' : 'حظر المندوب'),
+  ),
+  OutlinedButton(
+    onPressed: () => doc.reference.update({'debtBalance': 0.0}),
+    child: const Text('تصفير المديونية'),
+  ),
+  ElevatedButton.icon(
+    style: ElevatedButton.styleFrom(
+      backgroundColor: Colors.red.shade700,
+      foregroundColor: Colors.white,
+    ),
+    icon: const Icon(Icons.delete_forever, size: 16),
+    label: const Text('حذف نهائي'),
+    onPressed: () async {
+      final confirm = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('تأكيد حذف المندوب'),
+            content: Text('هل أنت متأكد من حذف الكابتن "${d['name'] ?? ''}" نهائياً؟ لا يمكن التراجع عن هذا الإجراء.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('إلغاء'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('نعم، حذف'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (confirm == true) {
+        await doc.reference.delete();
+        if (mounted) {
+          AdminExtraTabs.snack(context, 'تم حذف المندوب نهائياً');
+        }
+      }
+    },
+  ),
+],
                             ],
                           ),
                         ],
