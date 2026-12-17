@@ -528,6 +528,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             onPressed: _addDriverDialog,
           ),
           const SizedBox(height: 10),
+         if (_isOwner)
           StreamBuilder<QuerySnapshot>(
             stream: FirebaseFirestore.instance
                 .collection('debt_payments')
@@ -639,7 +640,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                     .update({'isBlocked': !blocked}),
                                 child: Text(blocked ? 'فك الحظر' : 'إيقاف'),
                               ),
-                              OutlinedButton(
+                           if (_isOwner)
+                           OutlinedButton(
                                 onPressed: () =>
                                     doc.reference.update({'debtBalance': 0.0}),
                                 child: const Text('تصفير المديونية'),
