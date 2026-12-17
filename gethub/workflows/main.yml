@@ -21,7 +21,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-
+   
       - name: Configure Android & Generate Alert Sound
         run: |
           flutter create --org com.asmaa.admin --project-name asmaa_admin .
