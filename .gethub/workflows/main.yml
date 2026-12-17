@@ -1,10 +1,7 @@
-name: Build Asmaa Admin APK
-
+name: Build APK
 on:
   push:
-    branches: [ main ]
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,15 +14,14 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - run: |
-          flutter create --org com.asmaa.admin --project-name asmaa_admin .
-          mkdir -p assets android/app
-          if [ -f logo.png ]; then cp logo.png assets/logo.png; fi
-          if [ -f google-services.json ]; then cp google-services.json android/app/google-services.json; fi
-          python3 setup.py
-          flutter pub get
-          dart run flutter_launcher_icons
-          flutter build apk --release
+      - run: flutter create --org com.asmaa.admin --project-name asmaa_admin .
+      - run: mkdir -p assets android/app
+      - run: cp -f logo.png assets/logo.png || true
+      - run: cp -f google-services.json android/app/google-services.json || true
+      - run: python3 setup.py
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter build apk --release
       - uses: actions/upload-artifact@v4
         with:
           name: asmaa-admin-apk
