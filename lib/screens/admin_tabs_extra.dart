@@ -951,6 +951,8 @@ class AdminExtraTabs {
         TextEditingController(text: (cfg['ridePerKm'] ?? 4).toString());
     final bB =
         TextEditingController(text: (cfg['banotaBaseFare'] ?? 30).toString());
+    final bK =
+        TextEditingController(text: (cfg['banotaPerKm'] ?? 5).toString());
     final sB =
         TextEditingController(text: (cfg['shippingBaseFare'] ?? 40).toString());
     final sK =
