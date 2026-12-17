@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'admin_chat_screen.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 class AdminExtraTabs {
   static const Color kPrimary = Color(0xFF880E4F);
@@ -54,17 +56,67 @@ class AdminExtraTabs {
     );
   }
 
-  static Future<void> openMapLocation(
-      BuildContext context, dynamic lat, dynamic lng) async {
+    static Future<void> openMapLocation(
+      BuildContext context, dynamic lat, dynamic lng,
+      {String label = 'الموقع الحالي'}) async {
     final double? dLat = double.tryParse((lat ?? '').toString());
     final double? dLng = double.tryParse((lng ?? '').toString());
     if (dLat == null || dLng == null || (dLat == 0 && dLng == 0)) {
-      snack(context, 'الموقع غير متاح حالياً لهذا الحساب', isError: true);
+      snack(context, 'لم يتم تسجيل موقع GPS لهذا الحساب بعد (يجب أن يفتح التطبيق ويفعل الموقع)', isError: true);
       return;
     }
-    final uri = Uri.parse(
-        'https://google.com');
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+    await showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text(label, style: const TextStyle(color: kPrimary, fontWeight: FontWeight.bold, fontSize: 15)),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 320,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: FlutterMap(
+                options: MapOptions(
+                  initialCenter: LatLng(dLat, dLng),
+                  initialZoom: 15.5,
+                ),
+                children: [
+                  TileLayer(
+                    urlTemplate: 'https://openstreetmap.org{z}/{x}/{y}.png',
+                    userAgentPackageName: 'com.asmaa.admin',
+                  ),
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: LatLng(dLat, dLng),
+                        width: 50,
+                        height: 50,
+                        child: const Icon(Icons.location_pin, color: Colors.red, size: 44),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                final geoUri = Uri.parse('geo:$dLat,$dLng?q=$dLat,$dLng($label)');
+                await launchUrl(geoUri, mode: LaunchMode.externalApplication);
+              },
+              child: const Text('فتح في تطبيق الخرائط'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: kPrimary, foregroundColor: Colors.white),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إغلاق'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   // ==================== تبويب متاجر B2B وتسعيرة كل متجر ====================
@@ -662,7 +714,7 @@ class AdminExtraTabs {
                       color: Colors.white,
                       padding: const EdgeInsets.all(8),
                       child: QrImageView(
-                        data: 'ASMAA_ELMOUSTAFA_APP_OFFICIAL',
+                      data: (cfg['appDriveLink'] ?? 'https://google.com').toString(),
                         version: QrVersions.auto,
                         size: 130,
                       ),
@@ -812,7 +864,9 @@ class AdminExtraTabs {
         text: (cfg['clientInstructionsText'] ?? '').toString());
     final dInst = TextEditingController(
         text: (cfg['driverInstructionsText'] ?? '').toString());
-
+    final driveC = TextEditingController(text: (cfg['appDriveLink'] ?? '').toString());
+    final verC = TextEditingController(text: (cfg['minAppVersion'] ?? 1).toString());
+    
     await showDialog(
       context: context,
       builder: (ctx) => Directionality(
@@ -845,6 +899,8 @@ class AdminExtraTabs {
                     controller: wa2,
                     decoration:
                         const InputDecoration(labelText: 'واتساب 2 إضافي')),
+                TextField(controller: driveC, decoration: const InputDecoration(labelText: 'رابط التطبيق على Google Drive (للـ QR والتحديث)')),
+                TextField(controller: verC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'رقم التحديث الإجباري (مثلاً 2 يجبر الكل يحدث)')),     
                 TextField(
                     controller: vc,
                     decoration:
@@ -891,6 +947,8 @@ class AdminExtraTabs {
                   'supportWhatsapp': wa1.text.trim(),
                   'supportWhatsapp2': wa2.text.trim(),
                   'vodafoneCashNumber': vc.text.trim(),
+                  if (driveC.text.trim().isNotEmpty) 'appDriveLink': driveC.text.trim(),
+                  'minAppVersion': int.tryParse(verC.text) ?? 1, 
                   'maxDriverDebt': double.tryParse(md.text) ?? 100,
                   if (abt.text.trim().isNotEmpty) 'aboutText': abt.text.trim(),
                   if (cInst.text.trim().isNotEmpty)
