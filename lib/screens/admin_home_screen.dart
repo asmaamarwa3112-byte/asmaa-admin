@@ -39,7 +39,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   Map<String, dynamic> _livePermissions = {};
 
   final AudioPlayer _alertPlayer = AudioPlayer();
-  StreamSubscription<QuerySnapshot>? _ordersWatchSub;
+    StreamSubscription<QuerySnapshot>? _ordersWatchSub;
+  StreamSubscription<QuerySnapshot>? _receiptsWatchSub;
   StreamSubscription<DocumentSnapshot>? _supSub;
   Timer? _supHeartbeatTimer;
   int _supWorkSecondsToday = 0;
@@ -47,6 +48,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
   final Set<String> _knownOrderIds = {};
   bool _initialOrdersDone = false;
+  final Set<String> _knownReceiptIds = {};
+  bool _initialReceiptsDone = false;
 
   bool get _isOwner => widget.role == 'owner';
   bool _hasPerm(String key) {
@@ -156,11 +159,34 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           _notifyAdmin(
             'تم إلغاء طلب!',
             'ألغى ${data['clientName'] ?? 'العميل'} الطلب #${change.doc.id.substring(0, 5)}',
+            } 
+      }
+    });
+
+    _receiptsWatchSub = FirebaseFirestore.instance
+        .collection('payment_receipts')
+        .snapshots()
+        .listen((snap) {
+      if (!_initialReceiptsDone) {
+        for (final d in snap.docs) {
+          _knownReceiptIds.add(d.id);
+        }
+        _initialReceiptsDone = true;
+        return;
+      }
+      for (final change in snap.docChanges) {
+        final data = change.doc.data() ?? {};
+        if (change.type == DocumentChangeType.added &&
+            !_knownReceiptIds.contains(change.doc.id)) {
+          _knownReceiptIds.add(change.doc.id);
+          _notifyAdmin(
+            'إيصال سداد جديد من مندوب!',
+            'الكابتن ${data['driverName'] ?? ''} رفع إيصال سداد بقيمة ${data['amount'] ?? 0} ج',
           );
         }
       }
     });
-  }
+        }
 
   Future<void> _notifyAdmin(String title, String body) async {
     try {
