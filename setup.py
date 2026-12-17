@@ -13,9 +13,9 @@ with wave.open("assets/alert.mp3", "w") as w:
 
 with open("android/app/build.gradle.kts", "r") as f:
     gt = f.read()
-gt = gt.replace("flutter.compileSdkVersion", "35")
+gt = gt.replace("flutter.compileSdkVersion", "36")
 gt = gt.replace("flutter.minSdkVersion", "23")
-gt = gt.replace("flutter.targetSdkVersion", "35")
+gt = gt.replace("flutter.targetSdkVersion", "36")
 gt = re.sub(r"compileOptions\s*\{", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", gt)
 gt = re.sub(r"buildTypes\s*\{", "buildTypes {\n        getByName(\"release\") {\n            isMinifyEnabled = false\n            isShrinkResources = false\n        }", gt)
 if "desugar_jdk_libs" not in gt:
