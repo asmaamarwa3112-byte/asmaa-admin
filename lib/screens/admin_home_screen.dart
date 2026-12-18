@@ -731,10 +731,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final phoneC = TextEditingController();
     final passC = TextEditingController();
     final nidC = TextEditingController();
-    final zoneC = TextEditingController(text: 'عام');
+    final zoneC = TextEditingController(text: 'البساتين');
     final debtC = TextEditingController(text: '0');
     String gov = 'القاهرة';
     String spec = 'normal';
+
 
     await showDialog(
       context: context,
@@ -764,19 +765,33 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       maxLength: 14,
                       decoration:
                           const InputDecoration(labelText: 'الرقم القومي')),
-                  DropdownButtonFormField<String>(
-                    value: gov,
-                    decoration: const InputDecoration(labelText: 'المحافظة'),
-                    items: AdminExtraTabs.kGovs
-                        .skip(1)
-                        .map((g) => DropdownMenuItem(value: g, child: Text(g)))
-                        .toList(),
-                    onChanged: (v) => setSt(() => gov = v!),
-                  ),
-                  TextField(
-                      controller: zoneC,
-                      decoration: const InputDecoration(labelText: 'الزون')),
-                  TextField(
+                      DropdownButtonFormField<String>(
+                      value: AdminExtraTabs.kGovCenters.containsKey(gov) ? gov : 'القاهرة',
+                      decoration: const InputDecoration(labelText: 'المحافظة'),
+                      items: AdminExtraTabs.kGovCenters.keys
+                          .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setSt(() {
+                            gov = v;
+                            zoneC.text = (AdminExtraTabs.kGovCenters[v] ?? ['المركز الرئيسي']).first;
+                          });
+                        }
+                      },
+                    ),
+                    DropdownButtonFormField<String>(
+                      value: (AdminExtraTabs.kGovCenters[gov] ?? []).contains(zoneC.text)
+                          ? zoneC.text
+                          : (AdminExtraTabs.kGovCenters[gov] ?? ['المركز الرئيسي']).first,
+                      decoration: const InputDecoration(labelText: 'المركز / الزون'),
+                      items: (AdminExtraTabs.kGovCenters[gov] ?? ['المركز الرئيسي'])
+                          .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setSt(() => zoneC.text = v);
+                      },
+                    ),
                       controller: debtC,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
@@ -844,7 +859,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
   Future<void> _editDriverDialog(
       String driverId, Map<String, dynamic> d) async {
-    final zoneC = TextEditingController(text: (d['zone'] ?? 'عام').toString());
+      String gov = (d['governorate'] ?? 'القاهرة').toString();
     final debtC =
         TextEditingController(text: (d['customMaxDebt'] ?? 0).toString());
     String spec = (d['specialty'] ?? 'normal').toString();
@@ -864,11 +879,35 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                      controller: zoneC,
-                      decoration: const InputDecoration(labelText: 'الزون')),
-                  TextField(
+                children: [                 
+                  DropdownButtonFormField<String>(
+                      value: AdminExtraTabs.kGovCenters.containsKey(gov) ? gov : 'القاهرة',
+                      decoration: const InputDecoration(labelText: 'المحافظة'),
+                      items: AdminExtraTabs.kGovCenters.keys
+                          .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setSt(() {
+                            gov = v;
+                            zoneC.text = (AdminExtraTabs.kGovCenters[v] ?? ['المركز الرئيسي']).first;
+                          });
+                        }
+                      },
+                    ),
+                    DropdownButtonFormField<String>(
+                      value: (AdminExtraTabs.kGovCenters[gov] ?? []).contains(zoneC.text)
+                          ? zoneC.text
+                          : (AdminExtraTabs.kGovCenters[gov] ?? ['المركز الرئيسي']).first,
+                      decoration: const InputDecoration(labelText: 'المركز / الزون'),
+                      items: (AdminExtraTabs.kGovCenters[gov] ?? ['المركز الرئيسي'])
+                          .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setSt(() => zoneC.text = v);
+                      },
+                    ),
+                   TextField(
                       controller: debtC,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
@@ -923,6 +962,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       .update({
                     'isApproved': true,
                     'zone': zoneC.text.trim(),
+                    'governorate': gov,
                     'customMaxDebt': double.tryParse(debtC.text) ?? 0,
                     'specialty': spec,
                     'assignedStoreId': storeId,
