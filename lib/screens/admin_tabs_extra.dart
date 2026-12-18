@@ -624,26 +624,59 @@ class AdminExtraTabs {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(14),
             children: [
-              Card(
-                color: kCardPink,
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text('تسعيرة الأقسام الـ 4 المستقلة:',
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                              color: kPrimary)),
-                      Text(
-                          'طلبات: ${cfg['normalBaseFare'] ?? 20} ج + ${cfg['normalPerKm'] ?? 3} ج/كم'),
-                      Text(
-                          'مشوار: ${cfg['rideBaseFare'] ?? 25} ج + ${cfg['ridePerKm'] ?? 4} ج/كم'),
-                      Text(
-                          'بنوتة: ${cfg['banotaBaseFare'] ?? 30} ج + ${cfg['banotaPerKm'] ?? 5} ج/كم'),
-                      Text(
-                          'شحن: ${cfg['shippingBaseFare'] ?? 40} ج + ${cfg['shippingPerKm'] ?? 6} ج/كم'),
+                      Card(
+          color: kCardPink,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'جداول التسعير المستقلة (خانات مفتوحة لكل قسم):',
+                  style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: kPrimary),
+                ),
+                const SizedBox(height: 10),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: kPrimary, foregroundColor: Colors.white),
+                  icon: const Icon(Icons.fastfood),
+                  label: const Text('1. تسعيرة الطلبات (مطاعم/ماركت/صيدليات)'),
+                  onPressed: () => _editNormalPricing(context, cfg),
+                ),
+                const SizedBox(height: 6),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: kPrimary, foregroundColor: Colors.white),
+                  icon: const Icon(Icons.directions_car),
+                  label: const Text('2. تسعيرة قسم وصلني مشوار'),
+                  onPressed: () => _editRideOrBanotaPricing(
+                      context, cfg, 'ride', 'تسعيرة قسم وصلني مشوار'),
+                ),
+                const SizedBox(height: 6),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: kAccent, foregroundColor: Colors.white),
+                  icon: const Icon(Icons.woman),
+                  label: const Text('3. تسعيرة قسم مشوار بنوتة'),
+                  onPressed: () => _editRideOrBanotaPricing(
+                      context, cfg, 'banota', 'تسعيرة قسم مشوار بنوتة'),
+                ),
+                const SizedBox(height: 6),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.indigo.shade700,
+                      foregroundColor: Colors.white),
+                  icon: const Icon(Icons.local_shipping),
+                  label: const Text('4. تسعيرة قسم الشحن (اشحن لي)'),
+                  onPressed: () => _editShippingPricing(context, cfg),
+                ),
+              ],
+            ),
+          ),
+        ),
                       const SizedBox(height: 8),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(
@@ -939,202 +972,392 @@ class AdminExtraTabs {
       snack(context, disabled ? 'تم إيقاف القسم' : 'تم تشغيل القسم');
     }
   }
-  static Future<void> _editServicesPricing(
-      BuildContext context, Map<String, dynamic> cfg) async {
-    final nB =
-        TextEditingController(text: (cfg['normalBaseFare'] ?? 20).toString());
-    final nK =
-        TextEditingController(text: (cfg['normalPerKm'] ?? 3).toString());
-    final rB =
-        TextEditingController(text: (cfg['rideBaseFare'] ?? 25).toString());
-    final rK =
-        TextEditingController(text: (cfg['ridePerKm'] ?? 4).toString());
-    final bB =
-        TextEditingController(text: (cfg['banotaBaseFare'] ?? 30).toString());
-    final bK =
-        TextEditingController(text: (cfg['banotaPerKm'] ?? 5).toString());
-    final sB =
-        TextEditingController(text: (cfg['shippingBaseFare'] ?? 40).toString());
-    final sK =
-        TextEditingController(text: (cfg['shippingPerKm'] ?? 6).toString());
-    final peakPct =
-        TextEditingController(text: (cfg['peakPercent'] ?? 15).toString());
-    final rainPct =
-        TextEditingController(text: (cfg['rainPercent'] ?? 20).toString());
-    final busyPct =
-        TextEditingController(text: (cfg['busyPercent'] ?? 15).toString());
-    final freeWaitCtrl =
-        TextEditingController(text: (cfg['freeWaitMinutes'] ?? 5).toString());
-    final waitRateCtrl =
-        TextEditingController(text: (cfg['waitingPerMinute'] ?? 1.5).toString());
-    final trafficRateCtrl =
-        TextEditingController(text: (cfg['trafficPerMinute'] ?? 1.0).toString());
 
-    bool isPeak = cfg['isPeakActive'] == true;
-    bool isRain = cfg['isRainActive'] == true;
-    bool isBusy = cfg['isBusyActive'] == true;
+   static Widget _numField(TextEditingController c, String label) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: TextField(
+        controller: c,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: 'اكتب القيمة...',
+          isDense: true,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      ),
+    );
+  }
+
+  static Future<void> _editNormalPricing(
+      BuildContext context, Map<String, dynamic> cfg) async {
+    String v(String k) => (cfg[k] ?? '').toString();
+    final baseKm = TextEditingController(text: v('normalFreeKm'));
+    final baseClient = TextEditingController(text: v('normalBaseFare'));
+    final baseDriver = TextEditingController(text: v('normalDriverBase'));
+    final extraClient = TextEditingController(text: v('normalPerKm'));
+    final extraDriver = TextEditingController(text: v('normalDriverPerKm'));
+    final peakPct = TextEditingController(text: v('normalPeakPct'));
+    final rainPct = TextEditingController(text: v('normalRainPct'));
+    final busyPct = TextEditingController(text: v('normalBusyPct'));
+    final freeWait = TextEditingController(text: v('normalFreeWait'));
+    final waitRate = TextEditingController(text: v('normalWaitRate'));
+    final cancelFee = TextEditingController(text: v('normalCancelFee'));
+
+    bool isPeak = cfg['normalPeakOn'] == true;
+    bool isRain = cfg['normalRainOn'] == true;
+    bool isBusy = cfg['normalBusyOn'] == true;
 
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSt) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('تسعيرة الأقسام الـ 4'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                    controller: nB,
-                    keyboardType: TextInputType.number,
-                    decoration:
-                        const InputDecoration(labelText: 'طلبات - فتح العداد')),
-                TextField(
-                    controller: nK,
-                    keyboardType: TextInputType.number,
-                    decoration:
-                        const InputDecoration(labelText: 'طلبات - سعر الكيلو')),
-                TextField(
-                    controller: rB,
-                    keyboardType: TextInputType.number,
-                    decoration:
-                        const InputDecoration(labelText: 'مشوار - فتح العداد')),
-                TextField(
-                    controller: rK,
-                    keyboardType: TextInputType.number,
-                    decoration:
-                        const InputDecoration(labelText: 'مشوار - سعر الكيلو')),
-                TextField(
-                    controller: bB,
-                    keyboardType: TextInputType.number,
-                    decoration:
-                        const InputDecoration(labelText: 'بنوتة - فتح العداد')),
-                TextField(
-                    controller: bK,
-                    keyboardType: TextInputType.number,
-                    decoration:
-                        const InputDecoration(labelText: 'بنوتة - سعر الكيلو')),
-                TextField(
-                    controller: sB,
-                    keyboardType: TextInputType.number,
-                    decoration:
-                        const InputDecoration(labelText: 'شحن - فتح العداد')),
-                TextField(
-                controller: sK,
-                keyboardType: TextInputType.number,
-                decoration:
-                    const InputDecoration(labelText: 'شحن - سعر الكيلو'),
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('تسعيرة الطلبات (مطاعم/ماركت/صيدليات)'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('تُحسب من تحرك المندوب ← المتجر ← العميل:',
+                      style: TextStyle(fontSize: 12, color: Colors.black54)),
+                  const SizedBox(height: 8),
+                  _numField(baseKm, 'عدد كيلومترات البداية (كم)'),
+                  _numField(baseClient, 'سعر كيلومترات البداية للعميل (ج)'),
+                  _numField(baseDriver, 'نصيب المندوب من البداية (ج)'),
+                  _numField(extraClient, 'سعر الكيلو الإضافي للعميل (ج)'),
+                  _numField(extraDriver, 'نصيب المندوب من الكيلو الإضافي (ج)'),
+                  const Divider(),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('تشغيل وقت الذروة للطلبات'),
+                    value: isPeak,
+                    onChanged: (val) => setSt(() => isPeak = val),
+                  ),
+                  _numField(peakPct, 'نسبة زيادة الذروة للطلبات %'),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('تشغيل وقت المطر للطلبات'),
+                    value: isRain,
+                    onChanged: (val) => setSt(() => isRain = val),
+                  ),
+                  _numField(rainPct, 'نسبة زيادة المطر للطلبات %'),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('تشغيل الزحام/الضغط للطلبات'),
+                    value: isBusy,
+                    onChanged: (val) => setSt(() => isBusy = val),
+                  ),
+                  _numField(busyPct, 'نسبة زيادة الزحام للطلبات %'),
+                  const Divider(),
+                  _numField(freeWait, 'دقائق الانتظار المجانية'),
+                  _numField(waitRate, 'سعر دقيقة الانتظار (100% للمندوب)'),
+                  _numField(cancelFee, 'تعويض إلغاء العميل بعد الوصول (ج)'),
+                ],
               ),
-              const Divider(height: 20),
-              const Text('حالات الذروة والطقس والضغط:',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('تفعيل وقت الذروة'),
-                value: isPeak,
-                onChanged: (v) => setSt(() => isPeak = v),
-              ),
-              TextField(
-                controller: peakPct,
-                keyboardType: TextInputType.number,
-                decoration:
-                    const InputDecoration(labelText: 'نسبة زيادة وقت الذروة %'),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('تفعيل وقت المطر'),
-                value: isRain,
-                onChanged: (v) => setSt(() => isRain = v),
-              ),
-              TextField(
-                controller: rainPct,
-                keyboardType: TextInputType.number,
-                decoration:
-                    const InputDecoration(labelText: 'نسبة زيادة وقت المطر %'),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('تفعيل وقت ضغط الشغل'),
-                value: isBusy,
-                onChanged: (v) => setSt(() => isBusy = v),
-              ),
-              TextField(
-                controller: busyPct,
-                keyboardType: TextInputType.number,
-                decoration:
-                    const InputDecoration(labelText: 'نسبة زيادة ضغط الشغل %'),
-              ),
-              const Divider(height: 20),
-              const Text('تسعيرة الانتظار والزحام (للمشاوير والشحن):',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
-              TextField(
-                controller: freeWaitCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                    labelText: 'دقائق الانتظار المجانية'),
-              ),
-              TextField(
-                controller: waitRateCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                    labelText: 'سعر دقيقة الانتظار الإضافية (ج)'),
-              ),
-              TextField(
-                controller: trafficRateCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                    labelText: 'سعر دقيقة الزحام المروري (ج)'),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('إلغاء')),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: kPrimary, foregroundColor: Colors.white),
+                onPressed: () async {
+                  await FirebaseFirestore.instance
+                      .collection('app_config')
+                      .doc('master')
+                      .set({
+                    'normalFreeKm': double.tryParse(baseKm.text) ?? 0,
+                    'normalBaseFare': double.tryParse(baseClient.text) ?? 0,
+                    'normalDriverBase': double.tryParse(baseDriver.text) ?? 0,
+                    'normalPerKm': double.tryParse(extraClient.text) ?? 0,
+                    'normalDriverPerKm': double.tryParse(extraDriver.text) ?? 0,
+                    'normalPeakOn': isPeak,
+                    'normalPeakPct': double.tryParse(peakPct.text) ?? 0,
+                    'normalRainOn': isRain,
+                    'normalRainPct': double.tryParse(rainPct.text) ?? 0,
+                    'normalBusyOn': isBusy,
+                    'normalBusyPct': double.tryParse(busyPct.text) ?? 0,
+                    'normalFreeWait': int.tryParse(freeWait.text) ?? 0,
+                    'normalWaitRate': double.tryParse(waitRate.text) ?? 0,
+                    'normalCancelFee': double.tryParse(cancelFee.text) ?? 0,
+                  }, SetOptions(merge: true));
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  snack(context, 'تم حفظ تسعيرة قسم الطلبات');
+                },
+                child: const Text('حفظ'),
               ),
             ],
           ),
         ),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('إلغاء')),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                  backgroundColor: kPrimary, foregroundColor: Colors.white),
-              onPressed: () async {
-                await FirebaseFirestore.instance
-                    .collection('app_config')
-                    .doc('master')
-                    .set({
-                  'normalBaseFare': double.tryParse(nB.text) ?? 20,
-                  'normalPerKm': double.tryParse(nK.text) ?? 3,
-                  'rideBaseFare': double.tryParse(rB.text) ?? 25,
-                  'ridePerKm': double.tryParse(rK.text) ?? 4,
-                  'banotaBaseFare': double.tryParse(bB.text) ?? 30,
-                  'banotaPerKm': double.tryParse(bK.text) ?? 5,
-              'shippingBaseFare': double.tryParse(sB.text) ?? 40,
-              'shippingPerKm': double.tryParse(sK.text) ?? 6,
-              'isPeakActive': isPeak,
-              'peakPercent': double.tryParse(peakPct.text) ?? 15,
-              'isRainActive': isRain,
-              'rainPercent': double.tryParse(rainPct.text) ?? 20,
-              'isBusyActive': isBusy,
-              'busyPercent': double.tryParse(busyPct.text) ?? 15,
-              'isSurgeActive': isPeak || isRain || isBusy,
-              'surgePercent': (isPeak ? (double.tryParse(peakPct.text) ?? 15) : 0) +
-                  (isRain ? (double.tryParse(rainPct.text) ?? 20) : 0) +
-                  (isBusy ? (double.tryParse(busyPct.text) ?? 15) : 0),
-              'freeWaitMinutes': int.tryParse(freeWaitCtrl.text) ?? 5,
-              'waitingPerMinute': double.tryParse(waitRateCtrl.text) ?? 1.5,
-              'trafficPerMinute': double.tryParse(trafficRateCtrl.text) ?? 1.0,
-            }, SetOptions(merge: true));
-            if (ctx.mounted) Navigator.pop(ctx);
-            snack(context, 'تم حفظ التسعيرة وحالات الذروة والانتظار');
-          },
-          child: const Text('حفظ'),
-        ),
-      ],
-     ),
-    ),
-   ),
-  );
+      ),
+    );
   }
 
+  static Future<void> _editRideOrBanotaPricing(
+      BuildContext context, Map<String, dynamic> cfg, String prefix, String title) async {
+    String v(String k) => (cfg['$prefix$k'] ?? '').toString();
+    final mOpen = TextEditingController(text: v('MotoBase'));
+    final mKm = TextEditingController(text: v('MotoPerKm'));
+    final mMin = TextEditingController(text: v('MotoPerMin'));
+    final mMinFare = TextEditingController(text: v('MotoMinFare'));
+    final mComm = TextEditingController(text: v('MotoCommPct'));
+    final mWait = TextEditingController(text: v('MotoWaitRate'));
+
+    final cOpen = TextEditingController(text: v('CarBase'));
+    final cKm = TextEditingController(text: v('CarPerKm'));
+    final cMin = TextEditingController(text: v('CarPerMin'));
+    final cMinFare = TextEditingController(text: v('CarMinFare'));
+    final cComm = TextEditingController(text: v('CarCommPct'));
+    final cWait = TextEditingController(text: v('CarWaitRate'));
+
+    final peakPct = TextEditingController(text: v('PeakPct'));
+    final rainPct = TextEditingController(text: v('RainPct'));
+    final busyPct = TextEditingController(text: v('BusyPct'));
+    final freeWait = TextEditingController(text: v('FreeWait'));
+    final cancelFee = TextEditingController(text: v('CancelFee'));
+
+    bool isPeak = cfg['${prefix}PeakOn'] == true;
+    bool isRain = cfg['${prefix}RainOn'] == true;
+    bool isBusy = cfg['${prefix}BusyOn'] == true;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSt) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: Text(title),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('أولاً: تسعيرة الموتوسيكل:',
+                      style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
+                  const SizedBox(height: 6),
+                  _numField(mOpen, 'فتح المشوار - موتوسيكل (ج)'),
+                  _numField(mKm, 'سعر الكيلومتر - موتوسيكل (ج)'),
+                  _numField(mMin, 'سعر الدقيقة - موتوسيكل (ج)'),
+                  _numField(mMinFare, 'الحد الأدنى - موتوسيكل (ج)'),
+                  _numField(mComm, 'نسبة عمولة التطبيق - موتوسيكل %'),
+                  _numField(mWait, 'سعر دقيقة انتظار الموتوسيكل (ج)'),
+                  const Divider(),
+                  const Text('ثانياً: تسعيرة العربية:',
+                      style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
+                  const SizedBox(height: 6),
+                  _numField(cOpen, 'فتح المشوار - عربية (ج)'),
+                  _numField(cKm, 'سعر الكيلومتر - عربية (ج)'),
+                  _numField(cMin, 'سعر الدقيقة - عربية (ج)'),
+                  _numField(cMinFare, 'الحد الأدنى - عربية (ج)'),
+                  _numField(cComm, 'نسبة عمولة التطبيق - عربية %'),
+                  _numField(cWait, 'سعر دقيقة انتظار العربية (ج)'),
+                  const Divider(),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('تشغيل وقت الذروة لهذا القسم'),
+                    value: isPeak,
+                    onChanged: (val) => setSt(() => isPeak = val),
+                  ),
+                  _numField(peakPct, 'نسبة زيادة الذروة %'),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('تشغيل وقت المطر لهذا القسم'),
+                    value: isRain,
+                    onChanged: (val) => setSt(() => isRain = val),
+                  ),
+                  _numField(rainPct, 'نسبة زيادة المطر %'),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('تشغيل الزحام/الضغط لهذا القسم'),
+                    value: isBusy,
+                    onChanged: (val) => setSt(() => isBusy = val),
+                  ),
+                  _numField(busyPct, 'نسبة زيادة الزحام %'),
+                  const Divider(),
+                     _numField(freeWait, 'دقائق الانتظار المجانية'),
+                  _numField(cancelFee, 'تعويض إلغاء العميل بعد الوصول (ج)'),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('إلغاء')),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: kPrimary, foregroundColor: Colors.white),
+                onPressed: () async {
+                  await FirebaseFirestore.instance
+                      .collection('app_config')
+                      .doc('master')
+                      .set({
+                    '${prefix}MotoBase': double.tryParse(mOpen.text) ?? 0,
+                    '${prefix}MotoPerKm': double.tryParse(mKm.text) ?? 0,
+                    '${prefix}MotoPerMin': double.tryParse(mMin.text) ?? 0,
+                    '${prefix}MotoMinFare': double.tryParse(mMinFare.text) ?? 0,
+                    '${prefix}MotoCommPct': double.tryParse(mComm.text) ?? 0,
+                    '${prefix}MotoWaitRate': double.tryParse(mWait.text) ?? 0,
+                    '${prefix}CarBase': double.tryParse(cOpen.text) ?? 0,
+                    '${prefix}CarPerKm': double.tryParse(cKm.text) ?? 0,
+                    '${prefix}CarPerMin': double.tryParse(cMin.text) ?? 0,
+                    '${prefix}CarMinFare': double.tryParse(cMinFare.text) ?? 0,
+                    '${prefix}CarCommPct': double.tryParse(cComm.text) ?? 0,
+                    '${prefix}CarWaitRate': double.tryParse(cWait.text) ?? 0,
+                    '${prefix}PeakOn': isPeak,
+                    '${prefix}PeakPct': double.tryParse(peakPct.text) ?? 0,
+                    '${prefix}RainOn': isRain,
+                    '${prefix}RainPct': double.tryParse(rainPct.text) ?? 0,
+                    '${prefix}BusyOn': isBusy,
+                    '${prefix}BusyPct': double.tryParse(busyPct.text) ?? 0,
+                    '${prefix}FreeWait': int.tryParse(freeWait.text) ?? 0,
+                    '${prefix}CancelFee': double.tryParse(cancelFee.text) ?? 0,
+                  }, SetOptions(merge: true));
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  snack(context, 'تم حفظ $title');
+                },
+                child: const Text('حفظ'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static Future<void> _editShippingPricing(
+      BuildContext context, Map<String, dynamic> cfg) async {
+    String v(String k) => (cfg[k] ?? '').toString();
+    final d0_3 = TextEditingController(text: v('shipDist0_3'));
+    final d3_5 = TextEditingController(text: v('shipDist3_5'));
+    final d5_10 = TextEditingController(text: v('shipDist5_10'));
+    final d10_15 = TextEditingController(text: v('shipDist10_15'));
+    final d15_20 = TextEditingController(text: v('shipDist15_20'));
+    final dOver20 = TextEditingController(text: v('shipExtraPerKm'));
+
+    final w0_1 = TextEditingController(text: v('shipWt0_1'));
+    final w1_5 = TextEditingController(text: v('shipWt1_5'));
+    final w5_10 = TextEditingController(text: v('shipWt5_10'));
+    final w10_20 = TextEditingController(text: v('shipWt10_20'));
+    final commPct = TextEditingController(text: v('shipCommPct'));
+
+    final peakPct = TextEditingController(text: v('shipPeakPct'));
+    final rainPct = TextEditingController(text: v('shipRainPct'));
+    final busyPct = TextEditingController(text: v('shipBusyPct'));
+    final freeWait = TextEditingController(text: v('shipFreeWait'));
+    final waitRate = TextEditingController(text: v('shipWaitRate'));
+    final cancelFee = TextEditingController(text: v('shipCancelFee'));
+
+    bool isPeak = cfg['shipPeakOn'] == true;
+    bool isRain = cfg['shipRainOn'] == true;
+    bool isBusy = cfg['shipBusyOn'] == true;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSt) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: const Text('تسعيرة قسم الشحن (اشحن لي)'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('أولاً: شرائح المسافة (ج):',
+                      style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
+                  const SizedBox(height: 6),
+                  _numField(d0_3, 'حتى 3 كم (ج)'),
+                  _numField(d3_5, 'من 3 إلى 5 كم (ج)'),
+                  _numField(d5_10, 'من 5 إلى 10 كم (ج)'),
+                  _numField(d10_15, 'من 10 إلى 15 كم (ج)'),
+                  _numField(d15_20, 'من 15 إلى 20 كم (ج)'),
+                  _numField(dOver20, 'سعر الكيلو الإضافي بعد 20 كم (ج)'),
+                  const Divider(),
+                  const Text('ثانياً: إضافات الوزن (ج):',
+                      style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
+                  const SizedBox(height: 6),
+                  _numField(w0_1, 'وزن حتى 1 كجم (ج)'),
+                  _numField(w1_5, 'وزن من 1 إلى 5 كجم (ج)'),
+                  _numField(w5_10, 'وزن من 5 إلى 10 كجم (ج)'),
+                  _numField(w10_20, 'وزن من 10 إلى 20 كجم (ج)'),
+                  _numField(commPct, 'نسبة عمولة التطبيق على الشحن %'),
+                  const Divider(),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('تشغيل وقت الذروة للشحن'),
+                    value: isPeak,
+                    onChanged: (val) => setSt(() => isPeak = val),
+                  ),
+                  _numField(peakPct, 'نسبة زيادة الذروة للشحن %'),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('تشغيل وقت المطر للشحن'),
+                    value: isRain,
+                    onChanged: (val) => setSt(() => isRain = val),
+                  ),
+                  _numField(rainPct, 'نسبة زيادة المطر للشحن %'),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('تشغيل الزحام/الضغط للشحن'),
+                    value: isBusy,
+                    onChanged: (val) => setSt(() => isBusy = val),
+                  ),
+                  _numField(busyPct, 'نسبة زيادة الزحام للشحن %'),
+                  const Divider(),
+                  _numField(freeWait, 'دقائق الانتظار المجانية للشحن'),
+                  _numField(waitRate, 'سعر دقيقة الانتظار للشحن (ج)'),
+                  _numField(cancelFee, 'تعويض إلغاء الشحنة بعد الوصول (ج)'),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('إلغاء')),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: kPrimary, foregroundColor: Colors.white),
+                onPressed: () async {
+                  await FirebaseFirestore.instance
+                      .collection('app_config')
+                      .doc('master')
+                      .set({
+                    'shipDist0_3': double.tryParse(d0_3.text) ?? 0,
+                    'shipDist3_5': double.tryParse(d3_5.text) ?? 0,
+                    'shipDist5_10': double.tryParse(d5_10.text) ?? 0,
+                    'shipDist10_15': double.tryParse(d10_15.text) ?? 0,
+                    'shipDist15_20': double.tryParse(d15_20.text) ?? 0,
+                    'shipExtraPerKm': double.tryParse(dOver20.text) ?? 0,
+                    'shipWt0_1': double.tryParse(w0_1.text) ?? 0,
+                    'shipWt1_5': double.tryParse(w1_5.text) ?? 0,
+                    'shipWt5_10': double.tryParse(w5_10.text) ?? 0,
+                    'shipWt10_20': double.tryParse(w10_20.text) ?? 0,
+                    'shipCommPct': double.tryParse(commPct.text) ?? 0,
+                    'shipPeakOn': isPeak,
+                    'shipPeakPct': double.tryParse(peakPct.text) ?? 0,
+                    'shipRainOn': isRain,
+                    'shipRainPct': double.tryParse(rainPct.text) ?? 0,
+                    'shipBusyOn': isBusy,
+                    'shipBusyPct': double.tryParse(busyPct.text) ?? 0,
+                    'shipFreeWait': int.tryParse(freeWait.text) ?? 0,
+                    'shipWaitRate': double.tryParse(waitRate.text) ?? 0,
+                    'shipCancelFee': double.tryParse(cancelFee.text) ?? 0,
+                  }, SetOptions(merge: true));
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  snack(context, 'تم حفظ تسعيرة قسم الشحن');
+                },
+                child: const Text('حفظ'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+            
   static Future<void> _editTextsAndNumbers(
       BuildContext context, Map<String, dynamic> cfg) async {
     final comm = TextEditingController(
