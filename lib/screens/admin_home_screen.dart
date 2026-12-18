@@ -764,7 +764,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       controller: nidC,
                       maxLength: 14,
                       decoration:
-                    ),
                           const InputDecoration(labelText: 'الرقم القومي')),
                       DropdownButtonFormField<String>(
                       value: AdminExtraTabs.kGovCenters.containsKey(gov) ? gov : 'القاهرة',
