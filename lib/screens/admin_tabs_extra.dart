@@ -1643,7 +1643,6 @@ class AdminExtraTabs {
             ),
           ],
         ),
-      ),
     );
   }
 
