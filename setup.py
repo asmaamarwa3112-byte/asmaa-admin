@@ -46,7 +46,11 @@ perms = """
         <intent><action android:name="android.intent.action.DIAL"/><data android:scheme="tel"/></intent>
     </queries>
 """
-mt = mt.replace("<application", perms + "\n    <application")
+import os
+os.makedirs("android/app/src/main/res/xml", exist_ok=True)
+with open("android/app/src/main/res/xml/network_security_config.xml", "w", encoding="utf-8") as nf:
+    nf.write('<?xml version="1.0" encoding="utf-8"?><network-security-config><base-config cleartextTrafficPermitted="true"><trust-anchors><certificates src="system"/></trust-anchors></base-config></network-security-config>')
+
+mt = mt.replace("<application", perms + '\n    <application android:networkSecurityConfig="@xml/network_security_config"')
 with open("android/app/src/main/AndroidManifest.xml", "w", encoding="utf-8") as f:
     f.write(mt)
-    
