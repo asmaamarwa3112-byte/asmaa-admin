@@ -860,6 +860,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   Future<void> _editDriverDialog(
       String driverId, Map<String, dynamic> d) async {
       String gov = (d['governorate'] ?? 'القاهرة').toString();
+    final zoneC = TextEditingController(text: (d['zone'] ?? 'البساتين').toString());
     final debtC =
         TextEditingController(text: (d['customMaxDebt'] ?? 0).toString());
     String spec = (d['specialty'] ?? 'normal').toString();
