@@ -41,7 +41,36 @@ class AdminExtraTabs {
     'شمال سيناء',
     'جنوب سيناء',
   ];
-
+  static const Map<String, List<String>> kGovCenters = {
+    'القاهرة': ['البساتين', 'المعادي', 'المقطم', 'دار السلام', 'مصر القديمة', 'السيدة زينب', 'مدينة نصر', 'مصر الجديدة', 'عين شمس', 'المطرية', 'المرج', 'السلام', 'شبرا', 'الزيتون', 'حدائق القبة', 'الوايلي', 'وسط البلد', 'حلوان', 'التبين', '15 مايو', 'المعصرة', 'التجمع الأول', 'التجمع الثالث', 'التجمع الخامس', 'الرحاب', 'مدينتي', 'الشروق', 'بدر', 'العاصمة الإدارية'],
+    'الجيزة': ['الهرم', 'فيصل', 'العمرانية', 'الطالبية', 'بولاق الدكرور', 'الدقي', 'المهندسين', 'العجوزة', 'إمبابة', 'الوراق', 'أوسيم', 'كرداسة', '6 أكتوبر', 'الشيخ زايد', 'حدائق أكتوبر', 'حدائق الأهرام', 'أبو النمرس', 'الحوامدية', 'البدرشين', 'العياط', 'الصف', 'أطفيح', 'منشأة القناطر', 'الواحات البحرية'],
+    'الإسكندرية': ['المنتزه أول', 'المنتزه ثان', 'شرق', 'وسط', 'غرب', 'الجمرك', 'العجمي', 'العامرية أول', 'العامرية ثان', 'برج العرب'],
+    'القليوبية': ['بنها', 'طوخ', 'قها', 'قليوب', 'شبرا الخيمة', 'الخانكة', 'الخصوص', 'العبور', 'شبين القناطر', 'كفر شكر', 'القناطر الخيرية'],
+    'الشرقية': ['الزقازيق', 'منيا القمح', 'بلبيس', 'مشتول السوق', 'أبو حماد', 'القرين', 'فاقوس', 'أبو كبير', 'ههيا', 'الإبراهيمية', 'ديرب نجم', 'كفر صقر', 'أولاد صقر', 'الحسينية', 'صان الحجر', 'العاشر من رمضان', 'الصالحية الجديدة'],
+    'الدقهلية': ['المنصورة', 'طلخا', 'نبروه', 'بلقاس', 'الستاموني', 'شربين', 'دكرنس', 'بني عبيد', 'منية النصر', 'ميت سلسيل', 'الجمالية', 'المطرية', 'المنزلة', 'ميت غمر', 'أجا', 'السنبلاوين', 'تمي الأمديد'],
+    'الغربية': ['طنطا', 'المحلة الكبرى', 'كفر الزيات', 'زفتى', 'السنطة', 'قطور', 'بسيون', 'سمنود'],
+    'المنوفية': ['شبين الكوم', 'منوف', 'سرس الليان', 'أشمون', 'الباجور', 'قويسنا', 'بركة السبع', 'تلا', 'الشهداء', 'السادات'],
+    'البحيرة': ['دمنهور', 'كفر الدوار', 'رشيد', 'إدكو', 'أبو المطامير', 'أبو حمص', 'الدلنجات', 'المحمودية', 'الرحمانية', 'إيتاي البارود', 'حوش عيسى', 'شبراخيت', 'كوم حمادة', 'بدر', 'وادي النطرون', 'النوبارية الجديدة'],
+    'كفر الشيخ': ['كفر الشيخ', 'دسوق', 'فوه', 'مطوبس', 'سيدي سالم', 'الرياض', 'بيلا', 'الحامول', 'بلطيم', 'قلين'],
+    'دمياط': ['دمياط', 'دمياط الجديدة', 'فارسكور', 'الزرقا', 'كفر سعد', 'كفر البطيخ', 'رأس البر'],
+    'بورسعيد': ['الشرق', 'العرب', 'المناخ', 'الضواحي', 'الزهور', 'الجنوب', 'بورفؤاد'],
+    'الإسماعيلية': ['الإسماعيلية', 'فايد', 'القنطرة شرق', 'القنطرة غرب', 'التل الكبير', 'أبو صوير', 'القصاصين'],
+    'السويس': ['السويس', 'الأربعين', 'عتاقة', 'الجناين', 'فيصل'],
+    'الفيوم': ['الفيوم', 'طامية', 'سنورس', 'إطسا', 'إبشواي', 'يوسف الصديق', 'الفيوم الجديدة'],
+    'بني سويف': ['بني سويف', 'الواسطى', 'ناصر', 'إهناسيا', 'ببا', 'سمسطا', 'الفشن', 'بني سويف الجديدة'],
+    'المنيا': ['المنيا', 'العدوة', 'مغاغة', 'بني مزار', 'مطاي', 'سمالوط', 'أبو قرقاص', 'ملوي', 'دير مواس', 'المنيا الجديدة'],
+    'أسيوط': ['أسيوط', 'ديروط', 'القوصية', 'منفلوط', 'أبو تيج', 'الغنايم', 'ساحل سليم', 'البداري', 'أبنوب', 'الفتح', 'صدفا', 'أسيوط الجديدة'],
+    'سوهاج': ['سوهاج', 'أخميم', 'البلينا', 'المراغة', 'المنشأة', 'دار السلام', 'جرجا', 'جهينة', 'ساقلتة', 'طما', 'طهطا', 'العسيرات', 'سوهاج الجديدة'],
+    'قنا': ['قنا', 'أبو تشت', 'فرشوط', 'نجع حمادي', 'الوقف', 'دشنا', 'المدامود', 'قفط', 'قوص', 'نقادة'],
+    'الأقصر': ['الأقصر', 'الزينية', 'البياضية', 'القرنة', 'أرمنت', 'الطود', 'إسنا', 'طيبة الجديدة'],
+    'أسوان': ['أسوان', 'دراو', 'كوم أمبو', 'نصر النوبة', 'إدفو', 'أبو سمبل', 'أسوان الجديدة'],
+    'البحر الأحمر': ['الغردقة', 'رأس غارب', 'سفاجا', 'القصير', 'مرسى علم', 'الشلاتين', 'حلايب'],
+    'الوادي الجديد': ['الخارجة', 'الداخلة', 'الفرافرة', 'باريس', 'بلاط'],
+    'مطروح': ['مرسى مطروح', 'الحمام', 'العلمين', 'الضبعة', 'النجيلة', 'سيدي براني', 'السلوم', 'سيوة'],
+    'شمال سيناء': ['العريش', 'الشيخ زويد', 'رفح', 'بئر العبد', 'الحسنة', 'نخل'],
+    'جنوب سيناء': ['الطور', 'شرم الشيخ', 'دهب', 'نويبع', 'طابا', 'سانت كاترين', 'أبو رديس', 'أبو زنيمة', 'رأس سدر'],
+  };
+  
   static bool matchGov(String selectedGov, String? text) {
     if (selectedGov == 'الكل (جمهورية مصر العربية)') return true;
     return (text ?? '').contains(selectedGov);
@@ -247,113 +276,248 @@ class AdminExtraTabs {
     final latCtrl = TextEditingController(text: '30.0444');
     final lngCtrl = TextEditingController(text: '31.2357');
     String gov = 'القاهرة';
+    String centerName = 'البساتين';
     String cat = 'مطاعم';
+    final List<String> selectedDriverIds = [];
+
+    final driversSnap = await FirebaseFirestore.instance
+        .collection('drivers')
+        .where('isApproved', isEqualTo: true)
+        .get();
+    if (!context.mounted) return;
 
     await showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSt) => Directionality(
-          textDirection: TextDirection.rtl,
-          child: AlertDialog(
-            title: const Text('إضافة متجر / صيدلية B2B'),
-            content: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
+        builder: (ctx, setSt) {
+          final centersList = kGovCenters[gov] ?? ['المركز الرئيسي'];
+          if (!centersList.contains(centerName)) {
+            centerName = centersList.first;
+          }
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
+              title: const Text('إضافة متجر / صيدلية B2B'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
                       controller: nameCtrl,
-                      decoration:
-                          const InputDecoration(labelText: 'اسم المتجر')),
-                  TextField(
+                      decoration: const InputDecoration(labelText: 'اسم المتجر'),
+                    ),
+                    TextField(
                       controller: phoneCtrl,
                       keyboardType: TextInputType.phone,
                       maxLength: 11,
-                      decoration:
-                          const InputDecoration(labelText: 'رقم هاتف الدخول')),
-                  TextField(
+                      decoration: const InputDecoration(labelText: 'رقم هاتف الدخول'),
+                    ),
+                    TextField(
                       controller: passCtrl,
-                      decoration:
-                          const InputDecoration(labelText: 'كلمة المرور')),
-                  DropdownButtonFormField<String>(
-                    value: gov,
-                    decoration: const InputDecoration(labelText: 'المحافظة'),
-                    items: kGovs
-                        .skip(1)
-                        .map((g) => DropdownMenuItem(value: g, child: Text(g)))
-                        .toList(),
-                    onChanged: (v) => setSt(() => gov = v!),
-                  ),
-                  TextField(
+                      decoration: const InputDecoration(labelText: 'كلمة المرور'),
+                    ),
+                    DropdownButtonFormField<String>(
+                      value: gov,
+                      decoration: const InputDecoration(labelText: 'المحافظة'),
+                      items: kGovCenters.keys
+                          .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setSt(() {
+                            gov = v;
+                            centerName = (kGovCenters[v] ?? ['المركز الرئيسي']).first;
+                          });
+                        }
+                      },
+                    ),
+                    DropdownButtonFormField<String>(
+                      value: centerName,
+                      decoration: const InputDecoration(labelText: 'المركز / الحي'),
+                      items: centersList
+                          .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setSt(() => centerName = v);
+                      },
+                    ),
+                    TextField(
                       controller: addrCtrl,
-                      decoration: const InputDecoration(labelText: 'العنوان')),
-                  DropdownButtonFormField<String>(
-                    value: cat,
-                    decoration: const InputDecoration(labelText: 'القسم'),
-                    items: const [
-                      DropdownMenuItem(value: 'مطاعم', child: Text('مطاعم')),
-                      DropdownMenuItem(value: 'صيدليات', child: Text('صيدليات')),
-                      DropdownMenuItem(
-                          value: 'سوبرماركت', child: Text('سوبرماركت')),
-                      DropdownMenuItem(value: 'أخرى', child: Text('أخرى')),
-                    ],
-                    onChanged: (v) => setSt(() => cat = v!),
-                  ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: latCtrl,
-                          decoration: const InputDecoration(labelText: 'Lat'),
-                        ),
+                      decoration: const InputDecoration(labelText: 'العنوان التفصيلي'),
+                    ),
+                    DropdownButtonFormField<String>(
+                      value: cat,
+                      decoration: const InputDecoration(labelText: 'القسم'),
+                      items: const [
+                        DropdownMenuItem(value: 'مطاعم', child: Text('مطاعم')),
+                        DropdownMenuItem(value: 'صيدليات', child: Text('صيدليات')),
+                        DropdownMenuItem(value: 'سوبرماركت', child: Text('سوبرماركت')),
+                        DropdownMenuItem(value: 'أخرى', child: Text('أخرى')),
+                      ],
+                      onChanged: (v) => setSt(() => cat = v!),
+                    ),
+                    const SizedBox(height: 10),
+                    ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.teal.shade700,
+                        foregroundColor: Colors.white,
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: TextField(
-                          controller: lngCtrl,
-                          decoration: const InputDecoration(labelText: 'Lng'),
-                        ),
+                      icon: const Icon(Icons.location_on),
+                      label: const Text('تحديد موقع المتجر على الخريطة'),
+                      onPressed: () async {
+                        LatLng picked = LatLng(
+                          double.tryParse(latCtrl.text) ?? 30.0444,
+                          double.tryParse(lngCtrl.text) ?? 31.2357,
+                        );
+                        await showDialog(
+                          context: ctx,
+                          builder: (mCtx) => Directionality(
+                            textDirection: TextDirection.rtl,
+                            child: AlertDialog(
+                              title: const Text('حرك الدبوس لموقع المتجر'),
+                              content: SizedBox(
+                                width: double.maxFinite,
+                                height: 320,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    FlutterMap(
+                                      options: MapOptions(
+                                        initialCenter: picked,
+                                        initialZoom: 16,
+                                        onPositionChanged: (pos, hasG) {
+                                          if (hasG && pos.center != null) {
+                                            picked = pos.center!;
+                                          }
+                                        },
+                                      ),
+                                      children: [
+                                        TileLayer(
+                                          urlTemplate:
+                                              'https://cartocdn.com{z}/{x}/{y}.png',
+                                          userAgentPackageName: 'com.asmaa.admin',
+                                        ),
+                                      ],
+                                    ),
+                                    const Padding(
+                                      padding: EdgeInsets.only(bottom: 32),
+                                      child: Icon(Icons.location_pin,
+                                          size: 44, color: Colors.red),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              actions: [
+                                ElevatedButton(
+                                  onPressed: () {
+                                    setSt(() {
+                                      latCtrl.text =
+                                          picked.latitude.toStringAsFixed(6);
+                                      lngCtrl.text =
+                                          picked.longitude.toStringAsFixed(6);
+                                    });
+                                    Navigator.pop(mCtx);
+                                  },
+                                  child: const Text('تأكيد الموقع'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'الإحداثيات: ${latCtrl.text} , ${lngCtrl.text}',
+                      style: const TextStyle(fontSize: 11, color: Colors.black54),
+                    ),
+                    const Divider(height: 18),
+                    const Text(
+                      'تخصيص مناديب هذا المتجر (B2B فقط):',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                    ),
+                    Container(
+                      constraints: const BoxConstraints(maxHeight: 140),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.grey.shade300),
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('إلغاء'),
-              ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: kPrimary,
-                  foregroundColor: Colors.white,
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: driversSnap.docs.map((d) {
+                          final m = d.data();
+                          final checked = selectedDriverIds.contains(d.id);
+                          return CheckboxListTile(
+                            dense: true,
+                            value: checked,
+                            title: Text('${m['name'] ?? ''} (${m['phone'] ?? ''})'),
+                            onChanged: (v) {
+                              setSt(() {
+                                if (v == true) {
+                                  selectedDriverIds.add(d.id);
+                                } else {
+                                  selectedDriverIds.remove(d.id);
+                                }
+                              });
+                            },
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ],
                 ),
-                onPressed: () async {
-                  final ph = phoneCtrl.text.trim();
-                  if (ph.length < 11 || nameCtrl.text.trim().isEmpty) return;
-                  await FirebaseFirestore.instance
-                      .collection('stores')
-                      .doc(ph)
-                      .set({
-                    'name': nameCtrl.text.trim(),
-                    'phone': ph,
-                    'password': passCtrl.text.trim(),
-                    'governorate': gov,
-                    'address': addrCtrl.text.trim(),
-                    'category': cat,
-                    'lat': double.tryParse(latCtrl.text.trim()) ?? 30.0444,
-                    'lng': double.tryParse(lngCtrl.text.trim()) ?? 31.2357,
-                    'isActive': true,
-                    'createdAt': FieldValue.serverTimestamp(),
-                  });
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  snack(context, 'تم إضافة المتجر B2B بنجاح');
-                },
-                child: const Text('حفظ'),
               ),
-            ],
-          ),
-        ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('إلغاء'),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: kPrimary,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () async {
+                    final ph = phoneCtrl.text.trim();
+
+                    if (ph.length < 11 || nameCtrl.text.trim().isEmpty) return;
+                    await FirebaseFirestore.instance
+                        .collection('stores')
+                        .doc(ph)
+                        .set({
+                      'name': nameCtrl.text.trim(),
+                      'phone': ph,
+                      'password': passCtrl.text.trim(),
+                      'governorate': gov,
+                      'center': centerName,
+                      'address': addrCtrl.text.trim(),
+                      'category': cat,
+                      'lat': double.tryParse(latCtrl.text.trim()) ?? 30.0444,
+                      'lng': double.tryParse(lngCtrl.text.trim()) ?? 31.2357,
+                      'assignedDriverIds': selectedDriverIds,
+                      'isActive': true,
+                      'createdAt': FieldValue.serverTimestamp(),
+                    });
+                    for (final drvId in selectedDriverIds) {
+                      await FirebaseFirestore.instance
+                          .collection('drivers')
+                          .doc(drvId)
+                          .set({
+                        'isDedicatedB2B': true,
+                        'assignedStoreId': ph,
+                        'assignedStoreName': nameCtrl.text.trim(),
+                      }, SetOptions(merge: true));
+                    }
+                    if (ctx.mounted) Navigator.pop(ctx);
+                    snack(context, 'تم إضافة متجر B2B وتحديد موقعه ومناديبه بنجاح');
+                  },
+                  child: const Text('حفظ'),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
