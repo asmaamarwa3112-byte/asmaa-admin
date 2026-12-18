@@ -394,8 +394,7 @@ class AdminExtraTabs {
                                       ),
                                       children: [
                                         TileLayer(
-                                          urlTemplate:
-                                              'https://cartocdn.com{z}/{x}/{y}.png',
+                                          urlTemplate: 'https://arcgisonline.com{z}/{y}/{x}',
                                           userAgentPackageName: 'com.asmaa.admin',
                                         ),
                                       ],
