@@ -841,18 +841,7 @@ class AdminExtraTabs {
             ),
           ),
         ),
-                      const SizedBox(height: 8),
-                      ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                            backgroundColor: kPrimary,
-                            foregroundColor: Colors.white),
-                        onPressed: () => _editServicesPricing(context, cfg),
-                        child: const Text('تعديل أسعار الأقسام الـ 4'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+              
               Card(
                 child: Column(
                   children: [
