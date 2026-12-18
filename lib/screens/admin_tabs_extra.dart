@@ -1520,7 +1520,8 @@ class AdminExtraTabs {
         ),
       ),
     );
-            
+    }
+  
   static Future<void> _editTextsAndNumbers(
       BuildContext context, Map<String, dynamic> cfg) async {
     final comm = TextEditingController(
