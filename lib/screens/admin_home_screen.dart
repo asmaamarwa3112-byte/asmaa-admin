@@ -791,14 +791,15 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       onChanged: (v) {
                         if (v != null) setSt(() => zoneC.text = v);
                       },
-                    ),
+                     ),
+                    TextField(
                       controller: debtC,
                       keyboardType: TextInputType.number,
                       decoration: const InputDecoration(
-                          labelText: 'حد المديونية الخاص (0 = عام)')),
-                  DropdownButtonFormField<String>(
-                    value: spec,
-                    decoration: const InputDecoration(labelText: 'التخصص'),
+                        labelText: 'حد المديونية الخاص (0 = عام)',
+                      ),
+                    ),
+                    DropdownButtonFormField<String>(
                     items: const [
                       DropdownMenuItem(value: 'normal', child: Text('طلبات')),
                       DropdownMenuItem(value: 'ride', child: Text('مشوار')),
