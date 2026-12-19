@@ -943,8 +943,7 @@ class AdminExtraTabs {
         ),
       ),
     );
-  }
-
+  
   // ==================== تبويب التسعير والتحكم الكامل ====================
   static Widget buildPricingTab({
     required BuildContext context,
