@@ -590,6 +590,7 @@ class AdminExtraTabs {
                               ],
                             ),
                           ),
+                          ),
                         );
                       },
                     ),
