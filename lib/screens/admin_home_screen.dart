@@ -651,7 +651,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                 icon: const Icon(Icons.location_on, size: 16),
                                 label: const Text('تتبع موقعه'),
                                 onPressed: () => AdminExtraTabs.openMapLocation(
-                                    context, d['lat'], d['lng']),
+  context,
+  d['lat'],
+  d['lng'],
+  label: 'بث مباشر: ${d['name'] ?? 'الكابتن'}',
+  collection: 'drivers',
+  docId: doc.id,
+),
                               ),
                               ElevatedButton(
                                 style: ElevatedButton.styleFrom(
