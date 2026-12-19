@@ -964,6 +964,109 @@ class AdminExtraTabs {
                     'تعديل عمولة المندوب، الواتساب، المحفظة، حول المنصة والإرشادات'),
                 onPressed: () => _editTextsAndNumbers(context, cfg),
               ),
+        const SizedBox(height: 10),
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.deepOrange.shade700,
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+          ),
+          icon: const Icon(Icons.system_update),
+          label: const Text('إعدادات التحديث الإجباري (العميل والكابتن)'),
+          onPressed: () async {
+            final clientVerCtrl = TextEditingController(
+                text: (cfg['minClientVersion'] ?? 1).toString());
+            final driverVerCtrl = TextEditingController(
+                text: (cfg['minDriverVersion'] ?? 1).toString());
+            final clientUrlCtrl = TextEditingController(
+                text: (cfg['clientUpdateUrl'] ?? '').toString());
+            final driverUrlCtrl = TextEditingController(
+                text: (cfg['driverUpdateUrl'] ?? '').toString());
+
+            await showDialog(
+              context: context,
+              builder: (ctx) => Directionality(
+                textDirection: TextDirection.rtl,
+                child: AlertDialog(
+                  title: Text('إعدادات التحديث الإجباري',
+                      style: TextStyle(color: kPrimary, fontWeight: FontWeight.bold)),
+                  content: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'ارفع الرقم هنا بـ 1 كلما رفعت تحديثاً جديداً لإجبار المستخدمين على التحديث دون حذف التطبيق:',
+                          style: TextStyle(fontSize: 12, color: Colors.black54),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: clientVerCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'أقل إصدار مسموح لتطبيق العميل (مثال: 2)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: clientUrlCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'رابط تحديث تطبيق العميل (Drive / GitHub / Play)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: driverVerCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'أقل إصدار مسموح لتطبيق الكابتن (مثال: 2)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: driverUrlCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'رابط تحديث تطبيق الكابتن (Drive / GitHub / Play)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('إلغاء'),
+                    ),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                          backgroundColor: kPrimary, foregroundColor: Colors.white),
+                      onPressed: () async {
+                        await FirebaseFirestore.instance
+                            .collection('app_config')
+                            .doc('master')
+                            .set({
+                          'minClientVersion': int.tryParse(clientVerCtrl.text.trim()) ?? 1,
+                          'minDriverVersion': int.tryParse(driverVerCtrl.text.trim()) ?? 1,
+                          'clientUpdateUrl': clientUrlCtrl.text.trim(),
+                          'driverUpdateUrl': driverUrlCtrl.text.trim(),
+                        }, SetOptions(merge: true));
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (context.mounted) {
+                          snack(context, 'تم حفظ إعدادات التحديث الإجباري بنجاح');
+                        }
+                      },
+                      child: const Text('حفظ'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+              
               const SizedBox(height: 10),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
