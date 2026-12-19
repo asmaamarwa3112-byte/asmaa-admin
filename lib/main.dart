@@ -138,10 +138,26 @@ class _AdminAuthGateState extends State<AdminAuthGate> {
     return true;
   }
 
-  Future<void> _login() async {
+    Future<void> _login() async {
     final code = _pinCtrl.text.trim();
     if (!_isSupervisorMode) {
-      if (code == '31121992' || code == '01275232580' || code == '01108575627') {
+      bool valid = false;
+      try {
+        final doc = await FirebaseFirestore.instance
+            .collection('settings')
+            .doc('admin_security')
+            .get();
+        final customPin = (doc.data()?['owner_pin'] ?? '').toString().trim();
+        if (customPin.isNotEmpty) {
+          valid = (code == customPin);
+        } else {
+          valid = (code == '31121992' || code == '01275232580' || code == '01108575627');
+        }
+      } catch (_) {
+        valid = (code == '31121992' || code == '01275232580' || code == '01108575627');
+      }
+
+      if (valid) {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool('admin_unlocked_v1', true);
         await prefs.setString('staff_role', 'owner');
@@ -158,7 +174,7 @@ class _AdminAuthGateState extends State<AdminAuthGate> {
         }
       } else {
         _showErr('كلمة مرور المدير العام غير صحيحة');
-      }
+      } 
     } else {
       final phone = _phoneCtrl.text.trim();
       if (phone.length < 11 || code.isEmpty) {
