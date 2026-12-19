@@ -262,6 +262,82 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
           actions: [
+          if (_isOwner)
+            IconButton(
+              tooltip: 'تغيير كلمة مرور المدير العام',
+              icon: const Icon(Icons.vpn_key),
+              onPressed: () async {
+                final newPinCtrl = TextEditingController();
+                final confirmPinCtrl = TextEditingController();
+                await showDialog(
+                  context: context,
+                  builder: (ctx) => Directionality(
+                    textDirection: TextDirection.rtl,
+                    child: AlertDialog(
+                      title: Text('تغيير كلمة مرور المدير العام',
+                          style: TextStyle(color: kPrimary, fontWeight: FontWeight.bold, fontSize: 16)),
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'بمجرد الحفظ، سيتم إلغاء كلمات المرور القديمة فوراً ولن يعمل إلا الرمز الجديد.',
+                            style: TextStyle(fontSize: 12, color: Colors.black54),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: newPinCtrl,
+                            obscureText: true,
+                            decoration: const InputDecoration(
+                              labelText: 'كلمة المرور الجديدة (6 أحرف/أرقام على الأقل)',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: confirmPinCtrl,
+                            obscureText: true,
+                            decoration: const InputDecoration(
+                              labelText: 'تأكيد كلمة المرور الجديدة',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ],
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: const Text('إلغاء'),
+                        ),
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(backgroundColor: kPrimary, foregroundColor: Colors.white),
+                          onPressed: () async {
+                            final p1 = newPinCtrl.text.trim();
+                            final p2 = confirmPinCtrl.text.trim();
+                            if (p1.length < 6) {
+                              AdminExtraTabs.snack(context, 'كلمة المرور يجب أن تكون 6 أرقام/أحرف على الأقل', isError: true);
+                              return;
+                            }
+                            if (p1 != p2) {
+                              AdminExtraTabs.snack(context, 'كلمتا المرور غير متطابقتين', isError: true);
+                              return;
+                            }
+                            await FirebaseFirestore.instance
+                                .collection('settings')
+                                .doc('admin_security')
+                                .set({'owner_pin': p1, 'updatedAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            if (mounted) {
+                              AdminExtraTabs.snack(context, 'تم تغيير كلمة مرور المدير العام بنجاح');
+                            }
+                          },
+                          child: const Text('حفظ'),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
             IconButton(
               icon: const Icon(Icons.logout),
               onPressed: () async {
