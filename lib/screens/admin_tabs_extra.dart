@@ -362,7 +362,7 @@ class AdminExtraTabs {
     );
   }
 
-  static Future<void> _addStoreDialog(BuildContext context) async {
+    static Future<void> _addStoreDialog(BuildContext context) async {
     final nameCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
     final passCtrl = TextEditingController();
@@ -370,8 +370,10 @@ class AdminExtraTabs {
     final latCtrl = TextEditingController(text: '30.0444');
     final lngCtrl = TextEditingController(text: '31.2357');
     String gov = 'القاهرة';
-    String centerName = 'البساتين';
+    String centerName = 'المعادي';
     String cat = 'مطاعم';
+    String iconKey = 'restaurant';
+    bool isB2BContract = true;
     final List<String> selectedDriverIds = [];
 
     final driversSnap = await FirebaseFirestore.instance
@@ -391,26 +393,45 @@ class AdminExtraTabs {
           return Directionality(
             textDirection: TextDirection.rtl,
             child: AlertDialog(
-              title: const Text('إضافة متجر / صيدلية B2B'),
+              title: Text(
+                isB2BContract ? 'إضافة متجر / صيدلية B2B' : 'إضافة متجر / مطعم عام (خارج B2B)',
+                style: TextStyle(color: kPrimary, fontWeight: FontWeight.bold, fontSize: 16),
+              ),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('متجر متعاقد B2B (له لوحة ومناديب)',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                      subtitle: Text(
+                        isB2BContract
+                            ? 'يحتاج رقم دخول وباسورد ومناديب مخصصين'
+                            : 'متجر عام للعملاء فقط — طلباته تذهب للمناديب العامين',
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                      value: isB2BContract,
+                      onChanged: (v) => setSt(() => isB2BContract = v),
+                    ),
+                    const Divider(),
                     TextField(
                       controller: nameCtrl,
-                      decoration: const InputDecoration(labelText: 'اسم المتجر'),
+                      decoration: const InputDecoration(labelText: 'اسم المتجر / المطعم / الصيدلية'),
                     ),
-                    TextField(
-                      controller: phoneCtrl,
-                      keyboardType: TextInputType.phone,
-                      maxLength: 11,
-                      decoration: const InputDecoration(labelText: 'رقم هاتف الدخول'),
-                    ),
-                    TextField(
-                      controller: passCtrl,
-                      decoration: const InputDecoration(labelText: 'كلمة المرور'),
-                    ),
+                    if (isB2BContract) ...[
+                      TextField(
+                        controller: phoneCtrl,
+                        keyboardType: TextInputType.phone,
+                        maxLength: 11,
+                        decoration: const InputDecoration(labelText: 'رقم هاتف الدخول للمتجر'),
+                      ),
+                      TextField(
+                        controller: passCtrl,
+                        decoration: const InputDecoration(labelText: 'كلمة المرور'),
+                      ),
+                    ],
                     DropdownButtonFormField<String>(
                       value: gov,
                       decoration: const InputDecoration(labelText: 'المحافظة'),
@@ -449,8 +470,40 @@ class AdminExtraTabs {
                         DropdownMenuItem(value: 'سوبرماركت', child: Text('سوبرماركت')),
                         DropdownMenuItem(value: 'أخرى', child: Text('أخرى')),
                       ],
-                      onChanged: (v) => setSt(() => cat = v!),
+                      onChanged: (v) => setSt(() {
+                        cat = v!;
+                        if (cat == 'مطاعم') iconKey = 'restaurant';
+                        if (cat == 'صيدليات') iconKey = 'pharmacy';
+                        if (cat == 'سوبرماركت') iconKey = 'market';
+                      }),
                     ),
+                    const SizedBox(height: 10),
+                    const Text('اختر أيقونة المتجر:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        {'k': 'restaurant', 'icon': Icons.restaurant, 'label': 'مطعم'},
+                        {'k': 'pharmacy', 'icon': Icons.local_pharmacy, 'label': 'صيدلية'},
+                        {'k': 'market', 'icon': Icons.shopping_cart, 'label': 'ماركت'},
+                        {'k': 'bakery', 'icon': Icons.bakery_dining, 'label': 'مخبز/حلويات'},
+                        {'k': 'store', 'icon': Icons.storefront, 'label': 'متجر عام'},
+                      ].map((item) {
+                        final selected = iconKey == item['k'];
+                        return ChoiceChip(
+                          avatar: Icon(item['icon'] as IconData,
+                              size: 18, color: selected ? Colors.white : kPrimary),
+                          label: Text(item['label'] as String,
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: selected ? Colors.white : Colors.black87)),
+                          selected: selected,
+                          selectedColor: kPrimary,
+                          onSelected: (_) => setSt(() => iconKey = item['k'] as String),
+                        );
+                      }).toList(),
+                    ),
+
                     const SizedBox(height: 10),
                     ElevatedButton.icon(
                       style: ElevatedButton.styleFrom(
@@ -591,39 +644,52 @@ class AdminExtraTabs {
                     backgroundColor: kPrimary,
                     foregroundColor: Colors.white,
                   ),
-                  onPressed: () async {
-                    final ph = phoneCtrl.text.trim();
+                     onPressed: () async {
+                        if (nameCtrl.text.trim().isEmpty) return;
+                        if (isB2BContract && phoneCtrl.text.trim().length < 11) {
+                          snack(context, 'يرجى إدخال رقم هاتف مكون من 11 رقم للمتجر المتعاقد', isError: true);
+                          return;
+                        }
+                        final String storeDocId = isB2BContract
+                            ? phoneCtrl.text.trim()
+                            : 'GEN_${DateTime.now().millisecondsSinceEpoch}';
 
-                    if (ph.length < 11 || nameCtrl.text.trim().isEmpty) return;
-                    await FirebaseFirestore.instance
-                        .collection('stores')
-                        .doc(ph)
-                        .set({
-                      'name': nameCtrl.text.trim(),
-                      'phone': ph,
-                      'password': passCtrl.text.trim(),
-                      'governorate': gov,
-                      'center': centerName,
-                      'address': addrCtrl.text.trim(),
-                      'category': cat,
-                      'lat': double.tryParse(latCtrl.text.trim()) ?? 30.0444,
-                      'lng': double.tryParse(lngCtrl.text.trim()) ?? 31.2357,
-                      'assignedDriverIds': selectedDriverIds,
-                      'isActive': true,
-                      'createdAt': FieldValue.serverTimestamp(),
-                    });
-                    for (final drvId in selectedDriverIds) {
-                      await FirebaseFirestore.instance
-                          .collection('drivers')
-                          .doc(drvId)
-                          .set({
-                        'isDedicatedB2B': true,
-                        'assignedStoreId': ph,
-                        'assignedStoreName': nameCtrl.text.trim(),
-                      }, SetOptions(merge: true));
-                    }
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    snack(context, 'تم إضافة متجر B2B وتحديد موقعه ومناديبه بنجاح');
+                        await FirebaseFirestore.instance
+                            .collection('stores')
+                            .doc(storeDocId)
+                            .set({
+                          'name': nameCtrl.text.trim(),
+                          'phone': isB2BContract ? phoneCtrl.text.trim() : '',
+                          'password': isB2BContract ? passCtrl.text.trim() : '',
+                          'isB2B': isB2BContract,
+                          'iconKey': iconKey,
+                          'governorate': gov,
+                          'center': centerName,
+                          'address': addrCtrl.text.trim(),
+                          'category': cat,
+                          'lat': double.tryParse(latCtrl.text.trim()) ?? 30.0444,
+                          'lng': double.tryParse(lngCtrl.text.trim()) ?? 31.2357,
+                          'assignedDriverIds': isB2BContract ? selectedDriverIds : [],
+                          'isActive': true,
+                          'createdAt': FieldValue.serverTimestamp(),
+                        });
+                        if (isB2BContract) {
+                          for (final drvid in selectedDriverIds) {
+                            await FirebaseFirestore.instance
+                                .collection('drivers')
+                                .doc(drvid)
+                                .set({
+                              'isDedicatedB2B': true,
+                              'assignedStoreId': storeDocId,
+                              'assignedStoreName': nameCtrl.text.trim(),
+                            }, SetOptions(merge: true));
+                          }
+                        }
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (context.mounted) {
+                          snack(context, 'تم إضافة المتجر وتحديد موقعه وأيقونته بنجاح');
+                        }
+                      },
                   },
                   child: const Text('حفظ'),
                 ),
