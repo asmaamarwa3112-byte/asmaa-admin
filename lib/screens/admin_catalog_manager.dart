@@ -340,7 +340,7 @@ class AdminCatalogManager {
                     label: const Text('إضافة الصنف للمنيو'),
                     onPressed: () async {
                       if (itemCtrl.text.trim().isEmpty) return;
-                      await FirebaseFirestore.instance.collection('stores').doc(storeId).collection('menu').add({
+                      await FirebaseFirestore.instance.collection('stores').doc(storeId).collection('menu_items').add({
                         'name': itemCtrl.text.trim(),
                         'price': double.tryParse(priceCtrl.text.trim()) ?? 0,
                         'imageUrl': imgUrlCtrl.text.trim(),
@@ -357,7 +357,7 @@ class AdminCatalogManager {
                   const Divider(height: 14),
                   Expanded(
                     child: StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance.collection('stores').doc(storeId).collection('menu').snapshots(),
+                      stream: FirebaseFirestore.instance.collection('stores').doc(storeId).collection('menu_items').snapshots(),
                       builder: (context, snap) {
                         final docs = snap.data?.docs ?? [];
                         if (docs.isEmpty) return const Center(child: Text('لا توجد أصناف مضافة لهذا المتجر بعد'));
