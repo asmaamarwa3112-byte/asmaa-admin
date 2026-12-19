@@ -692,7 +692,6 @@ class AdminExtraTabs {
                           snack(context, 'تم إضافة المتجر وتحديد موقعه وأيقونته بنجاح');
                         }
                       },
-                  },
                   child: const Text('حفظ'),
                 ),
               ],
