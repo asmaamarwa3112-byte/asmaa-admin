@@ -85,52 +85,64 @@ class AdminExtraTabs {
     );
   }
 
-    static Future<void> openMapLocation(
-      BuildContext context, dynamic lat, dynamic lng,
-      {String label = 'الموقع الحالي'}) async {
-    final double? dLat = double.tryParse((lat ?? '').toString());
-    final double? dLng = double.tryParse((lng ?? '').toString());
+ static Future<void> openMapLocation(
+    BuildContext context,
+    dynamic lat,
+    dynamic lng, {
+    String label = 'الموقع الحالي',
+    String? collection,
+    String? docId,
+  }) async {
+    double? dLat = double.tryParse((lat ?? '').toString());
+    double? dLng = double.tryParse((lng ?? '').toString());
     if (dLat == null || dLng == null || (dLat == 0 && dLng == 0)) {
-      snack(context, 'لم يتم تسجيل موقع GPS لهذا الحساب بعد (يجب أن يفتح التطبيق ويفعل الموقع)', isError: true);
+      snack(context, 'هذا الحساب لم يفتح التطبيق ويفعل الموقع GPS لم يتم تسجيل موقع', isError: true);
       return;
     }
+
+    final mapController = MapController();
+
     await showDialog(
       context: context,
       builder: (ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          title: Text(label, style: const TextStyle(color: kPrimary, fontWeight: FontWeight.bold, fontSize: 15)),
+          title: Row(
+            children: [
+              const Icon(Icons.radar, color: Colors.green),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(color: kPrimary, fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+              ),
+            ],
+          ),
           content: SizedBox(
-            width: double.maxFinite,
+            width: 320,
             height: 320,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: FlutterMap(
-                options: MapOptions(
-                  initialCenter: LatLng(dLat, dLng),
-                  initialZoom: 15.5,
-                ),
-                children: [
-                  TileLayer(
-                    urlTemplate: 'https://'
-    'server.'
-    'arcgisonline'
-    'ArcGIS/rest/services/World_Street_Map/MapServer/'
-    'tile/{z}/{y}/{x}',
-                    userAgentPackageName: 'com.asmaa.admin',
-                  ),
-                  MarkerLayer(
-                    markers: [
-                      Marker(
-                        point: LatLng(dLat, dLng),
-                        width: 50,
-                        height: 50,
-                        child: const Icon(Icons.location_pin, color: Colors.red, size: 44),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+              child: (collection != null && docId != null)
+                  ? StreamBuilder<DocumentSnapshot>(
+                      stream: FirebaseFirestore.instance.collection(collection).doc(docId).snapshots(),
+                      builder: (context, snap) {
+                        double curLat = dLat;
+                        double curLng = dLng;
+                        if (snap.hasData && snap.data!.exists) {
+                          final data = snap.data!.data() as Map<String, dynamic>?;
+                          final nLat = double.tryParse((data?['lat'] ?? '').toString());
+                          final nLng = double.tryParse((data?['lng'] ?? '').toString());
+                          if (nLat != null && nLng != null && (nLat != 0 || nLng != 0)) {
+                            curLat = nLat;
+                            curLng = nLng;
+                          }
+                        }
+                        return _buildFlutterMap(mapController, curLat, curLng);
+                      },
+                    )
+                  : _buildFlutterMap(mapController, dLat, dLng),
             ),
           ),
           actions: [
@@ -152,6 +164,31 @@ class AdminExtraTabs {
     );
   }
 
+  static Widget _buildFlutterMap(MapController controller, double lat, double lng) {
+    return FlutterMap(
+      mapController: controller,
+      options: MapOptions(
+        initialCenter: LatLng(lat, lng),
+        initialZoom: 15.5,
+      ),
+      children: [
+        TileLayer(
+          urlTemplate: 'https://cartocdn.com{z}/{x}/{y}.png',
+          userAgentPackageName: 'com.asmaa.admin',
+        ),
+        MarkerLayer(
+          markers: [
+            Marker(
+              point: LatLng(lat, lng),
+              width: 50,
+              height: 50,
+              child: const Icon(Icons.location_pin, color: Colors.red, size: 44),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
   // ==================== تبويب متاجر B2B وتسعيرة كل متجر ====================
   static Widget buildStoresTab({
     required BuildContext context,
@@ -398,13 +435,10 @@ class AdminExtraTabs {
                                       ),
                                       children: [
                                         TileLayer(
-                                          urlTemplate: 'https://'
-    'server.'
-    'arcgisonline'
-    'ArcGIS/rest/services/World_Street_Map/MapServer/'
-    'tile/{z}/{y}/{x}',
-                                          userAgentPackageName: 'com.asmaa.admin',
-                                        ),
+                                                  TileLayer(
+          urlTemplate: 'https://cartocdn.com{z}/{x}/{y}.png',
+          userAgentPackageName: 'com.asmaa.admin',
+        ),
                                       ],
                                     ),
                                     const Padding(
