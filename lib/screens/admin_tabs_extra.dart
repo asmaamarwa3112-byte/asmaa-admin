@@ -173,7 +173,9 @@ class AdminExtraTabs {
       ),
       children: [
         TileLayer(
-          urlTemplate: 'https://cartocdn.com{z}/{x}/{y}.png',
+                    urlTemplate: 'https://'
+              'a.basemaps.cartocdn'
+              '.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
           userAgentPackageName: 'com.asmaa.admin',
         ),
         MarkerLayer(
@@ -434,9 +436,10 @@ class AdminExtraTabs {
                                         },
                                       ),
                                       children: [
-                                        TileLayer(
-                                                  TileLayer(
-          urlTemplate: 'https://cartocdn.com{z}/{x}/{y}.png',
+                                                TileLayer(
+          urlTemplate: 'https://'
+              'a.basemaps.cartocdn'
+              '.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
           userAgentPackageName: 'com.asmaa.admin',
         ),
                                       ],
