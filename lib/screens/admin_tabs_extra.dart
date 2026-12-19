@@ -112,7 +112,11 @@ class AdminExtraTabs {
                 ),
                 children: [
                   TileLayer(
-                    urlTemplate: 'https://arcgisonline.com{z}/{y}/{x}',
+                    urlTemplate: 'https://'
+    'server.'
+    'arcgisonline'
+    'ArcGIS/rest/services/World_Street_Map/MapServer/'
+    'tile/{z}/{y}/{x}',
                     userAgentPackageName: 'com.asmaa.admin',
                   ),
                   MarkerLayer(
@@ -394,7 +398,11 @@ class AdminExtraTabs {
                                       ),
                                       children: [
                                         TileLayer(
-                                          urlTemplate: 'https://arcgisonline.com{z}/{y}/{x}',
+                                          urlTemplate: 'https://'
+    'server.'
+    'arcgisonline'
+    'ArcGIS/rest/services/World_Street_Map/MapServer/'
+    'tile/{z}/{y}/{x}',
                                           userAgentPackageName: 'com.asmaa.admin',
                                         ),
                                       ],
