@@ -173,9 +173,9 @@ class AdminExtraTabs {
       ),
       children: [
         TileLayer(
-                    urlTemplate: 'https://'
-              'a.basemaps.cartocdn'
-              '.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+              urlTemplate: 'https://'
+              'maps.wikimedia'
+              '.org/osm-intl/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.asmaa.admin',
         ),
         MarkerLayer(
@@ -296,6 +296,43 @@ class AdminExtraTabs {
                                 onPressed: () => _showStoreStatement(
                                     context, doc.id, s['name'] ?? ''),
                               ),
+                                                                ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.red.shade700,
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    icon: const Icon(Icons.delete_forever, size: 18),
+                                    label: const Text('حذف المتجر'),
+                                    onPressed: () async {
+                                      final ok = await showDialog<bool>(
+                                        context: context,
+                                        builder: (ctx) => Directionality(
+                                          textDirection: TextDirection.rtl,
+                                          child: AlertDialog(
+                                            title: const Text('تأكيد حذف المتجر'),
+                                            content: Text('هل أنت متأكد من حذف متجر "${s['name'] ?? ''}" نهائياً؟'),
+                                            actions: [
+                                              TextButton(
+                                                onPressed: () => Navigator.pop(ctx, false),
+                                                child: const Text('إلغاء'),
+                                              ),
+                                              ElevatedButton(
+                                                style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+                                                onPressed: () => Navigator.pop(ctx, true),
+                                                child: const Text('حذف'),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                      if (ok == true) {
+                                        await doc.reference.delete();
+                                        if (context.mounted) {
+                                          snack(context, 'تم حذف المتجر بنجاح');
+                                        }
+                                      }
+                                    },
+                                  ),
                             ],
                           ),
                         ],
@@ -436,10 +473,10 @@ class AdminExtraTabs {
                                         },
                                       ),
                                       children: [
-                                                TileLayer(
-          urlTemplate: 'https://'
-              'a.basemaps.cartocdn'
-              '.com/rastertiles/voyager/{z}/{x}/{y}@2x.png',
+                            TileLayer(
+                           urlTemplate: 'https://'
+              'maps.wikimedia'
+              '.org/osm-intl/{z}/{x}/{y}.png',
           userAgentPackageName: 'com.asmaa.admin',
         ),
                                       ],
