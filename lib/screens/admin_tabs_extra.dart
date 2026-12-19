@@ -6,6 +6,7 @@ import 'admin_chat_screen.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
+import 'admin_catalog_manager.dart';
 
 class AdminExtraTabs {
   static const Color kPrimary = Color(0xFF880E4F);
@@ -226,6 +227,40 @@ class AdminExtraTabs {
             ),
           ),
           const SizedBox(height: 12),
+          AdminCatalogManager.buildMaintenanceAndRadarBanner(context),
+const SizedBox(height: 8),
+Row(
+  children: [
+    Expanded(
+      child: ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.indigo.shade700,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        icon: const Icon(Icons.cloud_download, size: 18),
+        label: const Text('استيراد من جوجل / CSV', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+        onPressed: () => AdminCatalogManager.showBulkImportDialog(context),
+      ),
+    ),
+    const SizedBox(width: 8),
+    Expanded(
+      child: ElevatedButton.icon(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: Colors.brown.shade700,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        icon: const Icon(Icons.category, size: 18),
+        label: const Text('الأقسام والأيقونات', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+        onPressed: () => AdminCatalogManager.showCategoriesManagerDialog(context),
+      ),
+    ),
+  ],
+),
+const SizedBox(height: 12),
           StreamBuilder<QuerySnapshot>(
             stream: FirebaseFirestore.instance.collection('stores').snapshots(),
             builder: (context, snap) {
@@ -279,6 +314,19 @@ class AdminExtraTabs {
                             spacing: 6,
                             runSpacing: 6,
                             children: [
+                              ElevatedButton.icon(
+  style: ElevatedButton.styleFrom(
+    backgroundColor: Colors.orange.shade800,
+    foregroundColor: Colors.white,
+  ),
+  icon: const Icon(Icons.edit, size: 18),
+  label: const Text('تعديل بيانات المتجر'),
+  onPressed: () => AdminCatalogManager.showStoreEditorDialog(
+    context,
+    docId: doc.id,
+    existingData: s,
+  ),
+),
                               ElevatedButton.icon(
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: kPrimary,
@@ -1918,40 +1966,8 @@ class AdminExtraTabs {
     );
   }
 
-  static Future<void> _addCategory(BuildContext context) async {
-    final c = TextEditingController();
-    await showDialog(
-      context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('إضافة قسم جديد'),
-          content: TextField(
-              controller: c,
-              decoration: const InputDecoration(labelText: 'اسم القسم')),
-          actions: [
-            TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('إلغاء')),
-            ElevatedButton(
-              onPressed: () async {
-                if (c.text.trim().isEmpty) return;
-                await FirebaseFirestore.instance
-                    .collection('custom_categories')
-                    .add({
-                  'name': c.text.trim(),
-                  'isActive': true,
-                  'createdAt': FieldValue.serverTimestamp(),
-                });
-                if (ctx.mounted) Navigator.pop(ctx);
-                snack(context, 'تم إضافة القسم');
-              },
-              child: const Text('إضافة'),
-            ),
-          ],
-        ),
-      ),
-    );
+    static Future<void> _addCategory(BuildContext context) async {
+    await AdminCatalogManager.showCategoriesManagerDialog(context);
   }
 
   static Widget buildSupportAndSupervisorsTab({
