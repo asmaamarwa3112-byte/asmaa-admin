@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'admin_chat_screen.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:geolocator/geolocator.dart';
 
 class AdminExtraTabs {
   static const Color kPrimary = Color(0xFF880E4F);
@@ -298,7 +299,18 @@ class AdminExtraTabs {
                                 onPressed: () => _showStoreStatement(
                                     context, doc.id, s['name'] ?? ''),
                               ),
-                                                                ElevatedButton.icon(
+                                ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.teal.shade700,
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  icon: const Icon(Icons.restaurant_menu, size: 18),
+                                  label: const Text('الأصناف / المنيو'),
+                                  onPressed: () => _manageStoreMenuDialog(
+                                      context, doc.id, (s['name'] ?? '').toString()),
+                                ),
+                            
+                                   ElevatedButton.icon(
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: Colors.red.shade700,
                                       foregroundColor: Colors.white,
@@ -447,22 +459,37 @@ class AdminExtraTabs {
                       ),
                       icon: const Icon(Icons.location_on),
                       label: const Text('تحديد موقع المتجر على الخريطة'),
-                      onPressed: () async {
-                        LatLng picked = LatLng(
-                          double.tryParse(latCtrl.text) ?? 30.0444,
-                          double.tryParse(lngCtrl.text) ?? 31.2357,
-                        );
+                        onPressed: () async {
+                        double initLat = double.tryParse(latCtrl.text) ?? 30.0444;
+                        double initLng = double.tryParse(lngCtrl.text) ?? 31.2357;
+                        try {
+                          LocationPermission perm = await Geolocator.checkPermission();
+                          if (perm == LocationPermission.denied) {
+                            perm = await Geolocator.requestPermission();
+                          }
+                          if (perm == LocationPermission.whileInUse ||
+                              perm == LocationPermission.always) {
+                            final pos = await Geolocator.getCurrentPosition(
+                              desiredAccuracy: LocationAccuracy.high,
+                              timeLimit: const Duration(seconds: 6),
+                            );
+                            initLat = pos.latitude;
+                            initLng = pos.longitude;
+                            latCtrl.text = initLat.toStringAsFixed(6);
+                            lngCtrl.text = initLng.toStringAsFixed(6);
+                          }
+                        } catch (_) {}
+                        if (!ctx.mounted) return;
+                        LatLng picked = LatLng(initLat, initLng);
                         await showDialog(
                           context: ctx,
                           builder: (mCtx) => Directionality(
                             textDirection: TextDirection.rtl,
                             child: AlertDialog(
-                              title: const Text('حرك الدبوس لموقع المتجر'),
+                              title: const Text('حرّك الدبوس لموقع المتجر'),
                               content: SizedBox(
                                 width: double.maxFinite,
                                 height: 320,
-                                child: Stack(
-                                  alignment: Alignment.center,
                                   children: [
                                     FlutterMap(
                                       options: MapOptions(
@@ -2185,6 +2212,132 @@ class AdminExtraTabs {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+    static Future<void> _manageStoreMenuDialog(
+      BuildContext context, String storeId, String storeName) async {
+    final itemNameCtrl = TextEditingController();
+    final itemPriceCtrl = TextEditingController();
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text('أصناف ومنتجات: $storeName',
+              style: TextStyle(color: kPrimary, fontWeight: FontWeight.bold, fontSize: 15)),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 400,
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: itemNameCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'اسم الصنف / الدواء',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: TextField(
+                        controller: itemPriceCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'السعر (ج)',
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kPrimary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+                      ),
+                      onPressed: () async {
+                        final name = itemNameCtrl.text.trim();
+                        final price = double.tryParse(itemPriceCtrl.text.trim()) ?? 0;
+                        if (name.isEmpty || price <= 0) return;
+                        await FirebaseFirestore.instance
+                            .collection('stores')
+                            .doc(storeId)
+                            .collection('menu_items')
+                            .add({
+                          'name': name,
+                          'price': price,
+                          'isAvailable': true,
+                          'createdAt': FieldValue.serverTimestamp(),
+                        });
+                        itemNameCtrl.clear();
+                        itemPriceCtrl.clear();
+                      },
+                      child: const Icon(Icons.add),
+                    ),
+                  ],
+                ),
+                const Divider(height: 18),
+                Expanded(
+                  child: StreamBuilder<QuerySnapshot>(
+                    stream: FirebaseFirestore.instance
+                        .collection('stores')
+                        .doc(storeId)
+                        .collection('menu_items')
+                        .orderBy('createdAt', descending: true)
+                        .snapshots(),
+                    builder: (context, snap) {
+                      if (!snap.hasData) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      final items = snap.data!.docs;
+                      if (items.isEmpty) {
+                        return const Center(
+                          child: Text('لا توجد أصناف مسجلة لهذا المتجر بعد',
+                              style: TextStyle(color: Colors.black54)),
+                        );
+                      }
+                      return ListView.separated(
+                        itemCount: items.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (context, i) {
+                          final itemDoc = items[i];
+                          final data = itemDoc.data() as Map<String, dynamic>;
+                          return ListTile(
+                            dense: true,
+                            title: Text((data['name'] ?? '').toString(),
+                                style: const TextStyle(fontWeight: FontWeight.bold)),
+                            subtitle: Text('${data['price'] ?? 0} ج.م',
+                                style: TextStyle(color: kPrimary)),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.delete, color: Colors.red, size: 20),
+                              onPressed: () => itemDoc.reference.delete(),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: kPrimary, foregroundColor: Colors.white),
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إغلاق'),
+            ),
+          ],
         ),
       ),
     );
