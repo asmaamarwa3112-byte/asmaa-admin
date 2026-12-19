@@ -1780,8 +1780,14 @@ class AdminExtraTabs {
                                   icon:
                                       const Icon(Icons.location_on, size: 16),
                                   label: const Text('تتبع موقع المشرف'),
-                                  onPressed: () => openMapLocation(
-                                      context, m['lat'], m['lng']),
+                         onPressed: () => openMapLocation(
+                      context,
+                      m['lat'],
+                      m['lng'],
+                      label: 'بث مباشر: ${m['name'] ?? 'المشرف'}',
+                      collection: 'supervisors',
+                      docId: doc.id,
+                    ),
                                 ),
                          if (isOwner) ...[
                           OutlinedButton.icon(
