@@ -542,8 +542,10 @@ class AdminExtraTabs {
                               title: const Text('حرّك الدبوس لموقع المتجر'),
                               content: SizedBox(
                                 width: double.maxFinite,
-                                height: 320,
-                                  children: [
+                       height: 320,
+                        child: Stack(
+                          children: [
+
                                     FlutterMap(
                                       options: MapOptions(
                                         initialCenter: picked,
@@ -589,7 +591,6 @@ class AdminExtraTabs {
                                 ),
                               ],
                             ),
-                          ),
                           ),
                         );
                       },
