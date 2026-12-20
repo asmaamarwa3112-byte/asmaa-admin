@@ -50,7 +50,10 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   bool _initialOrdersDone = false;
   final Set<String> _knownReceiptIds = {};
   bool _initialReceiptsDone = false;
-
+  StreamSubscription<QuerySnapshot>? _chatWatchSub;
+  bool _initialChatDone = false;
+  String? _lastAdminChatMsgId;
+  
   bool get _isOwner => widget.role == 'owner';
   bool _hasPerm(String key) {
     if (_isOwner) return true;
@@ -187,6 +190,33 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         }
       }
     });
+        _chatWatchSub = FirebaseFirestore.instance
+        .collectionGroup('messages')
+        .orderBy('createdAt', descending: true)
+        .limit(1)
+        .snapshots()
+        .listen((snap) {
+      if (snap.docs.isEmpty) return;
+      final doc = snap.docs.first;
+      if (!_initialChatDone) {
+        _initialChatDone = true;
+        _lastAdminChatMsgId = doc.id;
+        return;
+      }
+      if (doc.id == _lastAdminChatMsgId) return;
+      _lastAdminChatMsgId = doc.id;
+
+      final data = doc.data();
+      final sender = (data['sender'] ?? data['senderRole'] ?? '').toString();
+      if (sender != 'admin') {
+        final name = (data['senderName'] ?? (sender == 'driver' ? 'كابتن' : 'عميل')).toString();
+        final txt = (data['text'] ?? '').toString();
+        _notifyAdmin(
+          'رسالة جديدة من $name',
+          txt.isEmpty ? 'أرسل صورة أو رسالة صوتية' : txt,
+        );
+      }
+    });
         }
 
   Future<void> _notifyAdmin(String title, String body) async {
@@ -216,6 +246,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   void dispose() {
     _ordersWatchSub?.cancel();
     _supSub?.cancel();
+    _chatWatchSub?.cancel();
     _supHeartbeatTimer?.cancel();
     _alertPlayer.dispose();
     super.dispose();
