@@ -53,6 +53,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   StreamSubscription<QuerySnapshot>? _chatWatchSub;
   bool _initialChatDone = false;
   String? _lastAdminChatMsgId;
+  StreamSubscription<Position>? _supPosSub;
   
   bool get _isOwner => widget.role == 'owner';
   bool _hasPerm(String key) {
@@ -95,19 +96,23 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       });
     });
 
-    _supHeartbeatTimer =
-        Timer.periodic(const Duration(seconds: 15), (_) async {
-      _supWorkSecondsToday += 15;
+     await Geolocator.requestPermission();
+    _supPosSub?.cancel();
+    _supPosSub = Geolocator.getPositionStream(
+      locationSettings: AndroidSettings(
+        accuracy: LocationAccuracy.bestForNavigation,
+        distanceFilter: 10,
+        intervalDuration: const Duration(seconds: 10),
+        foregroundNotificationConfig: const ForegroundNotificationConfig(
+          notificationTitle: 'إدارة أسماء المصطفى - المشرف نشط',
+          notificationText: 'جاري مشاركة الموقع المباشر للمشرف في الخلفية',
+          enableWakeLock: true,
+        ),
+      ),
+    ).listen((pos) async {
+      _supWorkSecondsToday += 10;
+      final prefs = await SharedPreferences.getInstance();
       await prefs.setInt('sup_sec_$_todayKey', _supWorkSecondsToday);
-      double? lat;
-      double? lng;
-      try {
-        final pos = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.medium,
-        ).timeout(const Duration(seconds: 5));
-        lat = pos.latitude;
-        lng = pos.longitude;
-      } catch (_) {}
 
       await FirebaseFirestore.instance
           .collection('supervisors')
@@ -115,8 +120,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           .set({
         'isOnline': true,
         'lastSeen': FieldValue.serverTimestamp(),
-        if (lat != null) 'lat': lat,
-        if (lng != null) 'lng': lng,
+        'lat': pos.latitude,
+        'lng': pos.longitude,
         'dailyReports': {
           _todayKey: {'workSeconds': _supWorkSecondsToday}
         }
@@ -245,7 +250,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   @override
   void dispose() {
     _ordersWatchSub?.cancel();
-    _supSub?.cancel();
+    _supPosSub?.cancel();
     _chatWatchSub?.cancel();
     _supHeartbeatTimer?.cancel();
     _alertPlayer.dispose();
