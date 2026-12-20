@@ -260,6 +260,22 @@ Row(
     ),
   ],
 ),
+          
+const SizedBox(height: 8),
+SizedBox(
+  height: 46,
+  child: ElevatedButton.icon(
+    style: ElevatedButton.styleFrom(
+      backgroundColor: Colors.deepOrange.shade700,
+      foregroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+    icon: const Icon(Icons.campaign, size: 20),
+    label: const Text('إرسال عرض / إشعار ترويجي للعملاء', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+    onPressed: () => AdminCatalogManager.showPromoBroadcastDialog(context),
+  ),
+),
+          
 const SizedBox(height: 12),
           StreamBuilder<QuerySnapshot>(
             stream: FirebaseFirestore.instance.collection('stores').snapshots(),
