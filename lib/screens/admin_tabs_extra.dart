@@ -2248,7 +2248,7 @@ const SizedBox(height: 12),
                           tooltip: 'حذف رسائل الشات',
                           onPressed: () async {
                             final msgs = await FirebaseFirestore.instance
-                                .collection('client_support')
+                                .collection('support_chats')
                                 .doc(d.id)
                                 .collection('messages')
                                 .get();
@@ -2262,7 +2262,7 @@ const SizedBox(height: 12),
                           context,
                           MaterialPageRoute(
                             builder: (_) => AdminChatScreen(
-                              chatDocPath: 'client_support/${d.id}/messages',
+                              chatDocPath: 'support_chats/${d.id}/messages',
                               title: 'عميل: $titleStr',
                             ),
                           ),
