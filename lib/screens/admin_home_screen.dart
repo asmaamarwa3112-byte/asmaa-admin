@@ -1052,6 +1052,14 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     'assignedStoreId': storeId,
                     'assignedStoreName': storeName,
                   });
+                      await FirebaseFirestore.instance.collection('driver_notifications').add({
+                      'driverId': driverId,
+                      'title': d['isApproved'] == true ? 'تم تحديث بيانات حسابك' : 'تم اعتماد حسابك بنجاح! 🎉',
+                      'body': 'تم تفعيل حسابك في زون ${zoneC.text.trim()} ويمكنك الآن استقبال الطلبات.',
+                      'isRead': false,
+                      'createdAt': FieldValue.serverTimestamp(),
+                    });
+                  
                   await _logSupAction('driversApproved');
                   if (ctx.mounted) Navigator.pop(ctx);
                   if (mounted) {
