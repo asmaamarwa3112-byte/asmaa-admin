@@ -153,7 +153,8 @@ class AdminCatalogManager {
       ),
     );
   }
-  static Future<void> showStoreEditorDialog(
+  
+     static Future<void> showStoreEditorDialog(
     BuildContext context, {
     String? docId,
     Map<String, dynamic>? existingData,
@@ -161,14 +162,20 @@ class AdminCatalogManager {
     final isEdit = docId != null && existingData != null;
     final nameCtrl = TextEditingController(text: existingData?['name']?.toString() ?? '');
     final phoneCtrl = TextEditingController(text: existingData?['phone']?.toString() ?? '');
+    final passCtrl = TextEditingController(text: existingData?['password']?.toString() ?? '');
     final govCtrl = TextEditingController(text: existingData?['governorate']?.toString() ?? 'القاهرة');
+    final zoneCtrl = TextEditingController(text: existingData?['zone']?.toString() ?? 'مدينة نصر');
     final addrCtrl = TextEditingController(text: existingData?['address']?.toString() ?? '');
     final prepCtrl = TextEditingController(text: (existingData?['prepMinutes'] ?? 20).toString());
+    final commValCtrl = TextEditingController(text: (existingData?['commissionValue'] ?? 10).toString());
+    final vatCtrl = TextEditingController(text: (existingData?['vatRate'] ?? 14).toString());
 
     String selectedCategory = existingData?['category']?.toString() ?? 'مطاعم';
     String selectedIcon = existingData?['iconKey']?.toString() ?? 'restaurant';
+    String commissionType = existingData?['commissionType']?.toString() ?? 'percent'; // percent | fixed
     bool isB2B = existingData?['isB2B'] == true;
     bool isOpen = existingData?['isOpen'] != false;
+    List<String> assignedDrivers = List<String>.from(existingData?['assignedDrivers'] ?? []);
 
     final customSnap = await FirebaseFirestore.instance.collection('custom_categories').get();
     final List<String> allCategories = ['مطاعم', 'سوبرماركت', 'صيدليات'];
@@ -178,6 +185,9 @@ class AdminCatalogManager {
     }
     if (!allCategories.contains(selectedCategory)) allCategories.add(selectedCategory);
 
+    // جلب المناديب المعتمدين لإمكانية تخصيصهم للـ B2B مستقبلاً
+    final driversSnap = await FirebaseFirestore.instance.collection('drivers').where('isApproved', isEqualTo: true).get();
+
     if (!context.mounted) return;
     await showDialog(
       context: context,
@@ -185,25 +195,25 @@ class AdminCatalogManager {
         builder: (ctx, setS) => Directionality(
           textDirection: TextDirection.rtl,
           child: AlertDialog(
-            title: Text(isEdit ? 'تعديل بيانات المتجر' : 'إضافة متجر / مطعم / صيدلية', style: const TextStyle(color: kPrimary, fontWeight: FontWeight.bold)),
+            title: Text(isEdit ? 'تعديل بيانات المتجر والحساب' : 'إضافة متجر / مطعم / صيدلية', style: const TextStyle(color: kPrimary, fontWeight: FontWeight.bold, fontSize: 16)),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'اسم المتجر / المطعم *', border: OutlineInputBorder())),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   DropdownButtonFormField<String>(
                     value: selectedCategory,
                     decoration: const InputDecoration(labelText: 'القسم التابع له', border: OutlineInputBorder()),
                     items: allCategories.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
                     onChanged: (v) { if (v != null) setS(() => selectedCategory = v); },
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   const Text('أيقونة المتجر:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   SizedBox(
-                    height: 60,
+                    height: 58,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
                       children: kIconsMap.entries.map((e) {
@@ -211,7 +221,7 @@ class AdminCatalogManager {
                         return GestureDetector(
                           onTap: () => setS(() => selectedIcon = e.key),
                           child: Container(
-                            width: 68,
+                            width: 66,
                             margin: const EdgeInsets.only(left: 6),
                             decoration: BoxDecoration(
                               color: isSel ? kPrimary : Colors.grey.shade100,
@@ -221,7 +231,7 @@ class AdminCatalogManager {
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Icon(e.value['icon'] as IconData, color: isSel ? Colors.white : (e.value['color'] as Color), size: 22),
+                                Icon(e.value['icon'] as IconData, color: isSel ? Colors.white : (e.value['color'] as Color), size: 20),
                                 Text(e.value['label'].toString(), style: TextStyle(fontSize: 10, color: isSel ? Colors.white : Colors.black87)),
                               ],
                             ),
@@ -230,16 +240,97 @@ class AdminCatalogManager {
                       }).toList(),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم هاتف المتجر', border: OutlineInputBorder())),
                   const SizedBox(height: 8),
-                  TextField(controller: govCtrl, decoration: const InputDecoration(labelText: 'المحافظة', border: OutlineInputBorder())),
+                  TextField(controller: phoneCtrl, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'رقم هاتف المتجر (اسم المستخدم)', border: OutlineInputBorder())),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(child: TextField(controller: govCtrl, decoration: const InputDecoration(labelText: 'المحافظة', border: OutlineInputBorder()))),
+                      const SizedBox(width: 6),
+                      Expanded(child: TextField(controller: zoneCtrl, decoration: const InputDecoration(labelText: 'الزون / الحي', border: OutlineInputBorder()))),
+                    ],
+                  ),
                   const SizedBox(height: 8),
                   TextField(controller: addrCtrl, decoration: const InputDecoration(labelText: 'العنوان بالتفصيل', border: OutlineInputBorder())),
                   const SizedBox(height: 8),
-                  TextField(controller: prepCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'مدة التجهيز (بالدقائق)', border: OutlineInputBorder())),
-                  SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('متجر B2B (تعاقد خاص)'), value: isB2B, activeColor: kPrimary, onChanged: (v) => setS(() => isB2B = v)),
-                  SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('المتجر مفتوح حالياً'), value: isOpen, activeColor: Colors.green, onChanged: (v) => setS(() => isOpen = v)),
+                  TextField(controller: prepCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'مدة التجهيز (دقيقة)', border: OutlineInputBorder())),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('متجر B2B (تعاقد رسمي وحساب خاص)', style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
+                    value: isB2B,
+                    activeColor: kPrimary,
+                    onChanged: (v) => setS(() => isB2B = v),
+                  ),
+                  if (isB2B) ...[
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(color: kCardPink, borderRadius: BorderRadius.circular(10), border: Border.all(color: kPrimary.withOpacity(0.3))),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text('إعدادات حساب وتعاقد B2B والضرائب:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: kPrimary)),
+                          const SizedBox(height: 8),
+                          TextField(controller: passCtrl, decoration: const InputDecoration(labelText: 'كلمة مرور دخول المتجر *', border: OutlineInputBorder(), fillColor: Colors.white, filled: true)),
+                          const SizedBox(height: 8),
+                          DropdownButtonFormField<String>(
+                            value: commissionType,
+                            decoration: const InputDecoration(labelText: 'نظام عمولة الشركة', border: OutlineInputBorder(), fillColor: Colors.white, filled: true),
+                            items: const [
+                              DropdownMenuItem(value: 'percent', child: Text('نسبة مئوية (%) من قيمة الطلب')),
+                              DropdownMenuItem(value: 'fixed', child: Text('مبلغ ثابت (جنيه) على كل طلب')),
+                            ],
+                            onChanged: (v) { if (v != null) setS(() => commissionType = v); },
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(child: TextField(controller: commValCtrl, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: commissionType == 'percent' ? 'نسبة العمولة %' : 'قيمة العمولة ج', border: const OutlineInputBorder(), fillColor: Colors.white, filled: true))),
+                              const SizedBox(width: 6),
+                              Expanded(child: TextField(controller: vatCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'ضريبة ق.م % (VAT)', border: OutlineInputBorder(), fillColor: Colors.white, filled: true))),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          const Text('تخصيص مناديب (اختياري - أولوية نطاق 500 متر):', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11)),
+                          const Text('لو لم يتواجد مندوب مخصص ضمن 500م، يتحول الطلب لأقرب مندوب بالمنطقة.', style: TextStyle(fontSize: 10, color: Colors.black54)),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 6,
+                            children: driversSnap.docs.map((dd) {
+                              final dData = dd.data();
+                              final dName = (dData['name'] ?? 'مندوب').toString();
+                              final selected = assignedDrivers.contains(dd.id);
+                              return FilterChip(
+                                 label: Text(dName, style: const TextStyle(fontSize: 11)),
+                                selected: selected,
+                                selectedColor: kPrimary.withOpacity(0.2),
+                                onSelected: (val) {
+                                  setS(() {
+                                    if (val) {
+                                      assignedDrivers.add(dd.id);
+                                    } else {
+                                      assignedDrivers.remove(dd.id);
+                                    }
+                                  });
+                                },
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('المتجر مفتوح حالياً للطلبات'), value: isOpen, activeColor: Colors.green, onChanged: (v) => setS(() => isOpen = v)),
+                  if (isEdit)
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(foregroundColor: kPrimary, side: const BorderSide(color: kPrimary)),
+                      icon: const Icon(Icons.restaurant_menu),
+                      label: const Text('إدارة أصناف ومنيو هذا المتجر'),
+                      onPressed: () {
+                        Navigator.pop(ctx);
+                        showStoreMenuDialog(context, storeId: docId, storeName: nameCtrl.text.trim());
+                      },
+                    ),
                 ],
               ),
             ),
@@ -254,10 +345,16 @@ class AdminCatalogManager {
                     'category': selectedCategory,
                     'iconKey': selectedIcon,
                     'phone': phoneCtrl.text.trim(),
+                    'password': passCtrl.text.trim(),
                     'governorate': govCtrl.text.trim(),
+                    'zone': zoneCtrl.text.trim(),
                     'address': addrCtrl.text.trim(),
                     'prepMinutes': int.tryParse(prepCtrl.text.trim()) ?? 20,
                     'isB2B': isB2B,
+                    'commissionType': commissionType,
+                    'commissionValue': double.tryParse(commValCtrl.text.trim()) ?? 0,
+                    'vatRate': double.tryParse(vatCtrl.text.trim()) ?? 14,
+                    'assignedDrivers': assignedDrivers,
                     'isOpen': isOpen,
                     'isActive': true,
                     'updatedAt': FieldValue.serverTimestamp(),
@@ -265,7 +362,7 @@ class AdminCatalogManager {
                   if (isEdit) {
                     await FirebaseFirestore.instance.collection('stores').doc(docId).update(payload);
                     if (ctx.mounted) Navigator.pop(ctx);
-                    _snack(context, 'تم تحديث بيانات المتجر بنجاح');
+                    _snack(context, 'تم تحديث بيانات المتجر والحساب بنجاح');
                   } else {
                     payload['createdAt'] = FieldValue.serverTimestamp();
                     await FirebaseFirestore.instance.collection('stores').add(payload);
@@ -281,7 +378,7 @@ class AdminCatalogManager {
       ),
     );
   }
-
+                
   static Future<void> showStoreMenuDialog(
     BuildContext context, {
     required String storeId,
@@ -625,6 +722,67 @@ class AdminCatalogManager {
           },
         ),
       ],
+    );
+  }
+   // 6. إرسال العروض والإشعارات الترويجية للعملاء حسب المنطقة أو للجميع
+  static Future<void> showPromoBroadcastDialog(BuildContext context) async {
+    final titleCtrl = TextEditingController();
+    final msgCtrl = TextEditingController();
+    final zoneCtrl = TextEditingController(text: 'الكل');
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('إرسال عرض ترويجي للعملاء', style: TextStyle(color: kPrimary, fontWeight: FontWeight.bold)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: titleCtrl,
+                  decoration: const InputDecoration(labelText: 'عنوان العرض (مثال: توصيل مجاني اليوم!)', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: msgCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'تفاصيل العرض أو كود الخصم', border: OutlineInputBorder()),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: zoneCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'المنطقة المستهدفة (اكتب "الكل" أو اسم الزون مثل: مدينة نصر)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(backgroundColor: kPrimary, foregroundColor: Colors.white),
+              icon: const Icon(Icons.campaign),
+              label: const Text('نشر العرض الآن'),
+              onPressed: () async {
+                if (titleCtrl.text.trim().isEmpty || msgCtrl.text.trim().isEmpty) return;
+                await FirebaseFirestore.instance.collection('app_config').doc('promo_banner').set({
+                  'title': titleCtrl.text.trim(),
+                  'message': msgCtrl.text.trim(),
+                  'targetZone': zoneCtrl.text.trim().isEmpty ? 'الكل' : zoneCtrl.text.trim(),
+                  'isActive': true,
+                  'updatedAt': FieldValue.serverTimestamp(),
+                });
+                if (ctx.mounted) Navigator.pop(ctx);
+                _snack(context, 'تم نشر العرض الترويجي للعملاء بنجاح!');
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
