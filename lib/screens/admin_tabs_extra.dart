@@ -2150,59 +2150,129 @@ const SizedBox(height: 12),
             ),
             const Divider(height: 24),
           ],
-          if (canSupport) ...[
-            const Text('دعم الكباتن:',
-                style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
-            StreamBuilder<QuerySnapshot>(
-              stream:
-                  FirebaseFirestore.instance.collection('drivers').snapshots(),
-              builder: (context, snap) {
-                return Column(
-                  children: (snap.data?.docs ?? []).map((d) {
-                    final m = d.data() as Map<String, dynamic>;
-                    return ListTile(
-                      leading: const Icon(Icons.two_wheeler, color: kPrimary),
-                      title: Text(m['name'] ?? d.id),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => AdminChatScreen(
-                            chatDocPath: 'driver_support/${d.id}/messages',
-                            title: 'دعم: ${m['name'] ?? d.id}',
+           if (canSupport) ...[
+              StreamBuilder<QuerySnapshot>(
+                stream: FirebaseFirestore.instance
+                    .collection('admin_notifications')
+                    .where('isRead', isEqualTo: false)
+                    .snapshots(),
+                builder: (context, nSnap) {
+                  final notes = nSnap.data?.docs ?? [];
+                  if (notes.isEmpty) return const SizedBox.shrink();
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.shade50,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.orange.shade700),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('تنبيهات السداد والإدارة (${notes.length}):',
+                            style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.deepOrange)),
+                        ...notes.map((nd) {
+                          final ndata = nd.data() as Map<String, dynamic>;
+                          return ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.notifications_active, color: Colors.deepOrange),
+                            title: Text(ndata['title']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                            subtitle: Text(ndata['body']?.toString() ?? '', style: const TextStyle(fontSize: 11)),
+                            trailing: IconButton(
+                              icon: const Icon(Icons.check_circle, color: Colors.green),
+                              onPressed: () => nd.reference.update({'isRead': true}),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              const Text('دعم الكباتن:', style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
+              StreamBuilder<QuerySnapshot>(
+                stream: FirebaseFirestore.instance.collection('drivers').snapshots(),
+                builder: (context, snap) {
+                  return Column(
+                    children: (snap.data?.docs ?? []).map((d) {
+                      final m = d.data() as Map<String, dynamic>;
+                      final titleStr = (m['name'] ?? d.id).toString();
+                      return ListTile(
+                        leading: const Icon(Icons.two_wheeler, color: kPrimary),
+                        title: Text(titleStr),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.delete_outline, color: Colors.red),
+                          tooltip: 'حذف رسائل الشات',
+                          onPressed: () async {
+                            final msgs = await FirebaseFirestore.instance
+                                .collection('driver_support')
+                                .doc(d.id)
+                                .collection('messages')
+                                .get();
+                            for (final msgDoc in msgs.docs) {
+                              await msgDoc.reference.delete();
+                            }
+                            if (context.mounted) snack(context, 'تم حذف محادثة الكابتن ($titleStr)');
+                          },
+                        ),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => AdminChatScreen(
+                              chatDocPath: 'driver_support/${d.id}/messages',
+                              title: 'كابتن: $titleStr',
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  }).toList(),
-                );
-              },
-            ),
-            const Divider(),
-            const Text('دعم العملاء:',
-                style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
-            StreamBuilder<QuerySnapshot>(
-              stream:
-                  FirebaseFirestore.instance.collection('clients').snapshots(),
-              builder: (context, snap) {
-                return Column(
-                  children: (snap.data?.docs ?? []).map((d) {
-                    final m = d.data() as Map<String, dynamic>;
-                    return ListTile(
-                      leading: const Icon(Icons.person, color: kAccent),
-                      title: Text(m['name'] ?? d.id),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => AdminChatScreen(
-                            chatDocPath: 'client_support/${d.id}/messages',
-                            title: 'عميل: ${m['name'] ?? d.id}',
+                      );
+                    }).toList(),
+                  );
+                },
+              ),
+              const Divider(),
+              const Text('دعم العملاء:', style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
+              StreamBuilder<QuerySnapshot>(
+                stream: FirebaseFirestore.instance.collection('clients').snapshots(),
+                builder: (context, snap) {
+                  return Column(
+                    children: (snap.data?.docs ?? []).map((d) {
+                      final m = d.data() as Map<String, dynamic>;
+                      final titleStr = (m['name'] ?? d.id).toString();
+                      return ListTile(
+                        leading: const Icon(Icons.person, color: kAccent),
+                        title: Text(titleStr),
+                        trailing: IconButton(
+                          icon: const Icon(Icons.delete_outline, color: Colors.red),
+                          tooltip: 'حذف رسائل الشات',
+                          onPressed: () async {
+                            final msgs = await FirebaseFirestore.instance
+                                .collection('client_support')
+                                .doc(d.id)
+                                .collection('messages')
+                                .get();
+                            for (final msgDoc in msgs.docs) {
+                              await msgDoc.reference.delete();
+                            }
+                            if (context.mounted) snack(context, 'تم حذف محادثة العميل ($titleStr)');
+                          },
+                        ),
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => AdminChatScreen(
+                              chatDocPath: 'client_support/${d.id}/messages',
+                              title: 'عميل: $titleStr',
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  }).toList(),
-                );
-              },
+                      );
+                    }).toList(),
+                  );
+                },
+              ),
+            ],
             ),
           ],
         ],
