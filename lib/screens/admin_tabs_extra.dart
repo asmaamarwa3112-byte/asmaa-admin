@@ -2307,9 +2307,8 @@ const SizedBox(height: 12),
               }).toList(),
             );
           },
-               },   
-            ],
-          ],
+        },   
+        ],
       ),
     );
   }
