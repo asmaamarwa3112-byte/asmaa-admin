@@ -2302,7 +2302,6 @@ const SizedBox(height: 12),
                         title: 'عميل: $titleStr',
                       ),
                     ),
-                  ),
                 );
               }).toList(),
             );
