@@ -2300,8 +2300,8 @@ const SizedBox(height: 12),
                       builder: (_) => AdminChatScreen(
                         chatDocPath: 'support_chats/${d.id}/messages',
                         title: 'عميل: $titleStr',
-                      ),
                     ),
+                  ),
                 );
               }).toList(),
             );
