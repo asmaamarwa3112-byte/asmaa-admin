@@ -502,6 +502,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     ],
                   ),
                 ),
+                Container(
+                color: Colors.grey.shade100,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
@@ -551,6 +553,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             ],
           ),
         ),
+      ),
      );
    }
   // ==================== التبويب 1: العمليات (حذف المدير لأي طلب حتى لو مكتمل + سبب الإلغاء للمشرفين) ====================
