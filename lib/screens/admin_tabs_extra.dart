@@ -2294,23 +2294,25 @@ const SizedBox(height: 12),
                       }
                     },
                   ),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => AdminChatScreen(
-                        chatDocPath: 'support_chats/${d.id}/messages',
-                        title: 'عميل: $titleStr',
-                    ),
-                  ),
+                       onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => AdminChatScreen(
+                            chatDocPath: 'support_chats/${d.id}/messages',
+                            title: 'عميل: $titleStr',
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
                 );
-              }).toList(),
-            );
-          },
-        ),
-      ],
-    ),
-  );
-}
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   static Future<void> _supervisorDialog(BuildContext context,
       {String? id, Map<String, dynamic>? data}) async {
