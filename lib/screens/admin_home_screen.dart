@@ -551,9 +551,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             ],
           ),
         ),
-      ),
-    );
-  }
+     );
+   }
   // ==================== التبويب 1: العمليات (حذف المدير لأي طلب حتى لو مكتمل + سبب الإلغاء للمشرفين) ====================
   Widget _buildOperationsTab() {
     if (!_hasPerm('operations')) {
