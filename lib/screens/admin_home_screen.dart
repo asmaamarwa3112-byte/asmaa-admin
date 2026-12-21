@@ -51,9 +51,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   final Set<String> _knownReceiptIds = {};
   bool _initialReceiptsDone = false;
   StreamSubscription<QuerySnapshot>? _chatWatchSub;
-  bool _initialChatDone = false;
-  String? _lastAdminChatMsgId;
+  StreamSubscription<QuerySnapshot>? _sosWatchSub;
+  final List<StreamSubscription<QuerySnapshot>> _extraChatSubs = [];
+  final Set<String> _watchedChatDocs = {};
+  final Set<String> _seenChatMsgIds = {};
+  final Set<String> _seenSosIds = {};
   StreamSubscription<Position>? _supPosSub;
+
   
   bool get _isOwner => widget.role == 'owner';
   bool _hasPerm(String key) {
@@ -98,22 +102,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
      await Geolocator.requestPermission();
     _supPosSub?.cancel();
-    _supPosSub = Geolocator.getPositionStream(
-      locationSettings: AndroidSettings(
-        accuracy: LocationAccuracy.bestForNavigation,
-        distanceFilter: 10,
-        intervalDuration: const Duration(seconds: 10),
-        foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: 'إدارة أسماء المصطفى - المشرف نشط',
-          notificationText: 'جاري مشاركة الموقع المباشر للمشرف في الخلفية',
-          enableWakeLock: true,
-        ),
-      ),
-    ).listen((pos) async {
-      _supWorkSecondsToday += 10;
+        Future<void> pushSupPos(Position pos) async {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt('sup_sec_$_todayKey', _supWorkSecondsToday);
-
       await FirebaseFirestore.instance
           .collection('supervisors')
           .doc(widget.staffId)
@@ -126,6 +117,34 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           _todayKey: {'workSeconds': _supWorkSecondsToday}
         }
       }, SetOptions(merge: true));
+    }
+
+    _supPosSub?.cancel();
+    _supPosSub = Geolocator.getPositionStream(
+      locationSettings: AndroidSettings(
+        accuracy: LocationAccuracy.bestForNavigation,
+        distanceFilter: 0,
+        intervalDuration: const Duration(seconds: 10),
+        foregroundNotificationConfig: const ForegroundNotificationConfig(
+          notificationTitle: 'إدارة أسماء المصطفى - المشرف نشط',
+          notificationText: 'جاري مشاركة الموقع المباشر للمشرف في الخلفية',
+          enableWakeLock: true,
+        ),
+      ),
+    ).listen((pos) async {
+      _supWorkSecondsToday += 10;
+      await pushSupPos(pos);
+    });
+
+    _supHeartbeatTimer?.cancel();
+    _supHeartbeatTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
+      try {
+        final pos = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.high,
+        );
+        _supWorkSecondsToday += 15;
+        await pushSupPos(pos);
+      } catch (_) {}
     });
   }
 
@@ -195,34 +214,84 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         }
       }
     });
-        _chatWatchSub = FirebaseFirestore.instance
-        .collectionGroup('messages')
-        .orderBy('createdAt', descending: true)
-        .limit(1)
+   void watchChatGroup(String colName, String roleLabel) {
+      final sub = FirebaseFirestore.instance
+          .collection(colName)
+          .snapshots()
+          .listen((parentSnap) {
+        for (final parentDoc in parentSnap.docs) {
+          if (_watchedChatDocs.contains('$colName/${parentDoc.id}')) continue;
+          _watchedChatDocs.add('$colName/${parentDoc.id}');
+          bool firstLoad = true;
+          final msgSub = parentDoc.reference
+              .collection('messages')
+              .snapshots()
+              .listen((msgSnap) {
+            if (firstLoad) {
+              for (final m in msgSnap.docs) {
+                _seenChatMsgIds.add(m.id);
+              }
+              firstLoad = false;
+              return;
+            }
+            for (final m in msgSnap.docs) {
+              if (!_seenChatMsgIds.contains(m.id)) {
+                _seenChatMsgIds.add(m.id);
+                final data = m.data();
+                final sender =
+                    (data['sender'] ?? data['senderRole'] ?? '').toString();
+                if (sender != 'admin' && sender != 'supervisor') {
+                  final name =
+                      (data['senderName'] ?? roleLabel).toString();
+                  final txt = (data['text'] ?? '').toString();
+                  _notifyAdmin(
+                    'رسالة جديدة من $name',
+                    txt.isEmpty ? 'أرسل صورة أو رسالة صوتية' : txt,
+                  );
+                }
+              }
+            }
+          });
+          _extraChatSubs.add(msgSub);
+        }
+      });
+      _extraChatSubs.add(sub);
+    }
+
+    watchChatGroup('driver_support', 'كابتن');
+    watchChatGroup('support_chats', 'عميل');
+    watchChatGroup('store_support', 'متجر');
+
+    bool initialSosDone = false;
+    _sosWatchSub = FirebaseFirestore.instance
+        .collection('sos_alerts')
         .snapshots()
         .listen((snap) {
-      if (snap.docs.isEmpty) return;
-      final doc = snap.docs.first;
-      if (!_initialChatDone) {
-        _initialChatDone = true;
-        _lastAdminChatMsgId = doc.id;
+      if (!initialSosDone) {
+        for (final d in snap.docs) {
+          _seenSosIds.add(d.id);
+        }
+        initialSosDone = true;
         return;
       }
-      if (doc.id == _lastAdminChatMsgId) return;
-      _lastAdminChatMsgId = doc.id;
-
-      final data = doc.data();
-      final sender = (data['sender'] ?? data['senderRole'] ?? '').toString();
-      if (sender != 'admin') {
-        final name = (data['senderName'] ?? (sender == 'driver' ? 'كابتن' : 'عميل')).toString();
-        final txt = (data['text'] ?? '').toString();
-        _notifyAdmin(
-          'رسالة جديدة من $name',
-          txt.isEmpty ? 'أرسل صورة أو رسالة صوتية' : txt,
-        );
+      for (final d in snap.docs) {
+        if (!_seenSosIds.contains(d.id)) {
+          _seenSosIds.add(d.id);
+          final data = d.data();
+          if (data['resolved'] != true) {
+            final who =
+                (data['userName'] ?? data['driverName'] ?? data['phone'] ?? 'مستخدم')
+                    .toString();
+            final addr = (data['address'] ?? 'يرجى مراجعة الخريطة فوراً').toString();
+            _notifyAdmin(
+              '🚨 إنذار استغاثة عاجل SOS من $who',
+              'الموقع: $addr',
+            );
+          }
+        }
       }
     });
-        }
+  }
 
   Future<void> _notifyAdmin(String title, String body) async {
     try {
@@ -252,6 +321,10 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     _ordersWatchSub?.cancel();
     _supPosSub?.cancel();
     _chatWatchSub?.cancel();
+    _sosWatchSub?.cancel();
+    for (final s in _extraChatSubs) {
+      s.cancel();
+    }
     _supHeartbeatTimer?.cancel();
     _alertPlayer.dispose();
     super.dispose();
@@ -389,11 +462,46 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             ),
           ],
         ),
-        body: SafeArea(
+        body: AsmaaAdminWatermark(
+        child: SafeArea(
           child: Column(
             children: [
-              Container(
-                color: kCardPink,
+              if (!_isOwner)
+                Container(
+                  margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: kPrimary.withOpacity(0.35)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.card_giftcard, color: kPrimary, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'كود الدعوة الخاص بك: Asmaa_Elmostafa_3112${widget.staffId.length >= 4 ? widget.staffId.substring(widget.staffId.length - 4) : widget.staffId}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                            color: kPrimary,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.copy, size: 18, color: kPrimary),
+                        tooltip: 'نسخ الكود',
+                        onPressed: () {
+                          final code =
+                              'Asmaa_Elmostafa_3112${widget.staffId.length >= 4 ? widget.staffId.substring(widget.staffId.length - 4) : widget.staffId}';
+                          Clipboard.setData(ClipboardData(text: code));
+                          AdminExtraTabs.snack(context, 'تم نسخ كود الدعوة: $code');
+                        },
+                      ),
+                    ],
+                  ),
+                ),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
@@ -419,6 +527,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             ],
           ),
         ),
+      ),
         bottomNavigationBar: SafeArea(
           child: BottomNavigationBar(
             currentIndex: _tabIndex,
@@ -1108,6 +1217,136 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+class AsmaaAdminWatermark extends StatefulWidget {
+  final Widget child;
+  const AsmaaAdminWatermark({super.key, required this.child});
+
+  @override
+  State<AsmaaAdminWatermark> createState() => _AsmaaAdminWatermarkState();
+}
+
+class _AsmaaAdminWatermarkState extends State<AsmaaAdminWatermark>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _scaleAnim;
+  late final Animation<Offset> _slideAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    )..repeat();
+
+    _scaleAnim = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween(begin: 1.0, end: 1.16)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 12,
+      ),
+      TweenSequenceItem(
+        tween: Tween(begin: 1.16, end: 1.02)
+            .chain(CurveTween(curve: Curves.easeIn)),
+        weight: 10,
+      ),
+      TweenSequenceItem(
+        tween: Tween(begin: 1.02, end: 1.12)
+            .chain(CurveTween(curve: Curves.easeOut)),
+        weight: 12,
+      ),
+      TweenSequenceItem(
+        tween: Tween(begin: 1.12, end: 1.0)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 16,
+      ),
+      TweenSequenceItem(
+        tween: ConstantTween<double>(1.0),
+        weight: 50,
+      ),
+    ]).animate(_ctrl);
+
+    _slideAnim = Tween<Offset>(
+      begin: const Offset(-0.015, -0.01),
+      end: const Offset(0.015, 0.01),
+    ).animate(
+      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ClipRect(
+              child: SlideTransition(
+                position: _slideAnim,
+                child: ScaleTransition(
+                  scale: _scaleAnim,
+                  child: OverflowBox(
+                    maxWidth: 900,
+                    maxHeight: 1400,
+                    child: Transform.rotate(
+                      angle: -0.45,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(
+                          7,
+                          (_) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 28),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                              children: List.generate(
+                                3,
+                                (_) => Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'أسماء💞مصطفى',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w900,
+                                        color: const Color(0xFF881337)
+                                            .withOpacity(0.35),
+                                      ),
+                                    ),
+                                    Text(
+                                      'ASMAA💞MOSTAFA',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold,
+                                        letterSpacing: 2,
+                                        color: const Color(0xFF881337)
+                                            .withOpacity(0.35),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        widget.child,
+      ],
     );
   }
 }
