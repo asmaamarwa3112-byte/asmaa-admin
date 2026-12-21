@@ -2191,85 +2191,123 @@ const SizedBox(height: 12),
                   );
                 },
               ),
-              const Text('دعم الكباتن:', style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
-              StreamBuilder<QuerySnapshot>(
-                stream: FirebaseFirestore.instance.collection('drivers').snapshots(),
-                builder: (context, snap) {
-                  return Column(
-                    children: (snap.data?.docs ?? []).map((d) {
-                      final m = d.data() as Map<String, dynamic>;
-                      final titleStr = (m['name'] ?? d.id).toString();
-                      return ListTile(
-                        leading: const Icon(Icons.two_wheeler, color: kPrimary),
-                        title: Text(titleStr),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline, color: Colors.red),
-                          tooltip: 'حذف رسائل الشات',
-                          onPressed: () async {
-                            final msgs = await FirebaseFirestore.instance
-                                .collection('driver_support')
-                                .doc(d.id)
-                                .collection('messages')
-                                .get();
-                            for (final msgDoc in msgs.docs) {
-                              await msgDoc.reference.delete();
-                            }
-                            if (context.mounted) snack(context, 'تم حذف محادثة الكابتن ($titleStr)');
-                          },
-                        ),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => AdminChatScreen(
-                              chatDocPath: 'driver_support/${d.id}/messages',
-                              title: 'كابتن: $titleStr',
-                            ),
-                          ),
-                        ),
+        const Text('شؤون الكباتن', style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
+        StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance.collection('drivers').snapshots(),
+          builder: (context, snap) {
+            final docs = (snap.data?.docs ?? []).where((d) {
+              final m = d.data() as Map<String, dynamic>;
+              final hiddenAt = m['chatHiddenAt'] as Timestamp?;
+              final lastMsgAt = m['lastSupportMsgAt'] as Timestamp?;
+              if (hiddenAt != null &&
+                  (lastMsgAt == null ||
+                      lastMsgAt.millisecondsSinceEpoch <=
+                          hiddenAt.millisecondsSinceEpoch)) {
+                return false;
+              }
+              return true;
+            }).toList();
+            return Column(
+              children: docs.map((d) {
+                final m = d.data() as Map<String, dynamic>;
+                final titleStr = (m['name'] ?? d.id).toString();
+                return ListTile(
+                  leading: const Icon(Icons.two_wheeler, color: kPrimary),
+                  title: Text(titleStr),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                    tooltip: 'حذف رسائل الشات',
+                    onPressed: () async {
+                      final msgs = await FirebaseFirestore.instance
+                          .collection('driver_support')
+                          .doc(d.id)
+                          .collection('messages')
+                          .get();
+                      for (final msgDoc in msgs.docs) {
+                        await msgDoc.reference.delete();
+                      }
+                      await d.reference.set(
+                        {'chatHiddenAt': FieldValue.serverTimestamp()},
+                        SetOptions(merge: true),
                       );
-                    }).toList(),
-                  );
-                },
-              ),
-              const Divider(),
-              const Text('دعم العملاء:', style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
-              StreamBuilder<QuerySnapshot>(
-                stream: FirebaseFirestore.instance.collection('clients').snapshots(),
-                builder: (context, snap) {
-                  return Column(
-                    children: (snap.data?.docs ?? []).map((d) {
-                      final m = d.data() as Map<String, dynamic>;
-                      final titleStr = (m['name'] ?? d.id).toString();
-                      return ListTile(
-                        leading: const Icon(Icons.person, color: kAccent),
-                        title: Text(titleStr),
-                        trailing: IconButton(
-                          icon: const Icon(Icons.delete_outline, color: Colors.red),
-                          tooltip: 'حذف رسائل الشات',
-                          onPressed: () async {
-                            final msgs = await FirebaseFirestore.instance
-                                .collection('support_chats')
-                                .doc(d.id)
-                                .collection('messages')
-                                .get();
-                            for (final msgDoc in msgs.docs) {
-                              await msgDoc.reference.delete();
-                            }
-                            if (context.mounted) snack(context, 'تم حذف محادثة العميل ($titleStr)');
-                          },
-                        ),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => AdminChatScreen(
-                              chatDocPath: 'support_chats/${d.id}/messages',
-                              title: 'عميل: $titleStr',
-                            ),
-                          ),
-                        ),
+                      if (context.mounted) {
+                        snack(context, 'تم حذف محادثة الكابتن ($titleStr)');
+                      }
+                    },
+                  ),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => AdminChatScreen(
+                        chatDocPath: 'driver_support/${d.id}/messages',
+                        title: 'دعم: $titleStr',
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+        const Divider(),
+        const Text('دعم العملاء', style: TextStyle(fontWeight: FontWeight.bold, color: kAccent)),
+        StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance.collection('clients').snapshots(),
+          builder: (context, snap) {
+            final docs = (snap.data?.docs ?? []).where((d) {
+              final m = d.data() as Map<String, dynamic>;
+              final hiddenAt = m['chatHiddenAt'] as Timestamp?;
+              final lastMsgAt = m['lastSupportMsgAt'] as Timestamp?;
+              if (hiddenAt != null &&
+                  (lastMsgAt == null ||
+                      lastMsgAt.millisecondsSinceEpoch <=
+                          hiddenAt.millisecondsSinceEpoch)) {
+                return false;
+              }
+              return true;
+            }).toList();
+            return Column(
+              children: docs.map((d) {
+                final m = d.data() as Map<String, dynamic>;
+                final titleStr = (m['name'] ?? d.id).toString();
+                return ListTile(
+                  leading: const Icon(Icons.person, color: kAccent),
+                  title: Text(titleStr),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.red),
+                    tooltip: 'حذف رسائل الشات',
+                    onPressed: () async {
+                      final msgs = await FirebaseFirestore.instance
+                          .collection('support_chats')
+                          .doc(d.id)
+                          .collection('messages')
+                          .get();
+                      for (final msgDoc in msgs.docs) {
+                        await msgDoc.reference.delete();
+                      }
+                      await d.reference.set(
+                        {'chatHiddenAt': FieldValue.serverTimestamp()},
+                        SetOptions(merge: true),
                       );
-                    }).toList(),
-                  );
+                      if (context.mounted) {
+                        snack(context, 'تم حذف محادثة العميل ($titleStr)');
+                      }
+                    },
+                  ),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => AdminChatScreen(
+                        chatDocPath: 'support_chats/${d.id}/messages',
+                        title: 'عميل: $titleStr',
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
                 },
               ),
             ],
