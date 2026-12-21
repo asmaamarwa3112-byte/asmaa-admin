@@ -2307,11 +2307,11 @@ const SizedBox(height: 12),
               }).toList(),
             );
           },
-        },   
-        ],
-      ),
-    );
-  }
+        ),
+      ],
+    ),
+  );
+}
 
   static Future<void> _supervisorDialog(BuildContext context,
       {String? id, Map<String, dynamic>? data}) async {
