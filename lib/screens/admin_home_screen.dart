@@ -273,7 +273,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         }
       }
     });
-  }
     bool initialLiveAlertsDone = false;
     FirebaseFirestore.instance
         .collection('admin_live_alerts')
@@ -293,7 +292,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         }
       }
     });
-  
+  }
   Future<void> _notifyAdmin(String title, String body) async {
     try {
       await SystemSound.play(SystemSoundType.alert);
@@ -1367,7 +1366,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       ),
     );
   }
-                        
+  }                      
 class AsmaaAdminWatermark extends StatefulWidget {
   final Widget child;
   const AsmaaAdminWatermark({super.key, required this.child});
