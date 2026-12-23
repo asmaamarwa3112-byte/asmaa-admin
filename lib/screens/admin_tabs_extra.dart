@@ -1336,17 +1336,12 @@ const SizedBox(height: 12),
                               activeColor: kPrimary,
                               onChanged: (v) async {
                                 await cd.reference.update({'isActive': v});
-                                final updated = List<String>.from(disabledCats);
-                                if (!v) {
-                                  if (!updated.contains(nm)) updated.add(nm);
-                                } else {
-                                  updated.remove(nm);
-                                }
                                 await FirebaseFirestore.instance
                                     .collection('app_config')
                                     .doc('pricing')
-                                    .set({'disabledCategories': updated},
-                                        SetOptions(merge: true));
+                                    .set({
+                                  'disabledMap': {nm: !v}
+                                }, SetOptions(merge: true));
                                 onRefresh();
                               },
                             );
@@ -2691,7 +2686,6 @@ const SizedBox(height: 12),
         ),
       ),
     );
-  }
 
       static Future<void> manageStoreMenuDialog(
       BuildContext context, String storeId, String storeName) async {
