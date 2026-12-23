@@ -768,7 +768,214 @@ const SizedBox(height: 12),
       ),
     );
   }
+  static Future<void> _showPromoCodesDialog(BuildContext context) async {
+    final codeC = TextEditingController();
+    final valC = TextEditingController();
+    final maxUsesC = TextEditingController(text: '100');
+    String discountType = 'fixed'; // fixed = جنيه, percent = %
 
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSt) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: Text('إدارة كوبونات الخصم (البرومو كود)',
+                style: TextStyle(
+                    color: kPrimary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15)),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: 420,
+              child: Column(
+                children: [
+                  TextField(
+                    controller: codeC,
+                    decoration: const InputDecoration(
+                        labelText: 'كود الخصم (مثال: ASMAA20)',
+                        border: OutlineInputBorder(),
+                        isDense: true),
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: valC,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                              labelText: 'قيمة الخصم (اكتب الرقم)',
+                              border: OutlineInputBorder(),
+                              isDense: true),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      DropdownButton<String>(
+                        value: discountType,
+                        items: const [
+                          DropdownMenuItem(value: 'fixed', child: Text('جنيه (ج)')),
+                          DropdownMenuItem(value: 'percent', child: Text('نسبة (%)')),
+                        ],
+                        onChanged: (v) => setSt(() => discountType = v!),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: maxUsesC,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                              labelText: 'أقصى عدد مرات استخدام',
+                              border: OutlineInputBorder(),
+                              isDense: true),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                            backgroundColor: kPrimary,
+                            foregroundColor: Colors.white),
+                        onPressed: () async {
+                          final c = codeC.text.trim().toUpperCase();
+                          final v = double.tryParse(valC.text.trim()) ?? 0;
+                          if (c.isEmpty || v <= 0) return;
+                          await FirebaseFirestore.instance
+                              .collection('promo_codes')
+                              .doc(c)
+                              .set({
+                            'code': c,
+                            'value': v,
+                            'type': discountType,
+                            'maxUses': int.tryParse(maxUsesC.text.trim()) ?? 100,
+                            'usedCount': 0,
+                            'isActive': true,
+                            'createdAt': FieldValue.serverTimestamp(),
+                          });
+                          codeC.clear();
+                          valC.clear();
+                        },
+                        child: const Text('إضافة الكوبون'),
+                      ),
+                    ],
+                  ),
+                  const Divider(),
+                  Expanded(
+                    child: StreamBuilder<QuerySnapshot>(
+                      stream: FirebaseFirestore.instance
+                          .collection('promo_codes')
+                          .snapshots(),
+                      builder: (context, snap) {
+                        final docs = snap.data?.docs ?? [];
+                        return ListView.builder(
+                          itemCount: docs.length,
+                          itemBuilder: (_, i) {
+                            final d = docs[i];
+                            final m = d.data() as Map<String, dynamic>;
+                            final isAct = m['isActive'] != false;
+                            final unit = m['type'] == 'percent' ? '%' : 'ج';
+                            return ListTile(
+                              dense: true,
+                              title: Text('${m['code']} — خصم ${m['value']} $unit',
+                                  style: const TextStyle(fontWeight: FontWeight.bold)),
+                              subtitle: Text('الاستخدام: ${m['usedCount'] ?? 0} / ${m['maxUses'] ?? 100}'),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Switch(
+                                    value: isAct,
+                                    activeColor: kPrimary,
+                                    onChanged: (val) =>
+                                        d.reference.update({'isActive': val}),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(Icons.delete, color: Colors.red, size: 18),
+                                    onPressed: () => d.reference.delete(),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              ElevatedButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('إغلاق')),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static Future<void> _showTodaySummaryDialog(BuildContext context) async {
+    final now = DateTime.now();
+    final startOfDay = DateTime(now.year, now.month, now.day);
+    final ordersSnap = await FirebaseFirestore.instance
+        .collection('orders')
+        .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(startOfDay))
+        .get();
+    final driversSnap = await FirebaseFirestore.instance.collection('drivers').get();
+
+    int totalToday = ordersSnap.docs.length;
+    int completedToday = 0;
+    double adminProfitToday = 0;
+    for (final d in ordersSnap.docs) {
+      final m = d.data();
+      if (m['status'] == 'completed') {
+        completedToday++;
+        adminProfitToday += ((m['adminCommission'] ?? 0) as num).toDouble();
+      }
+    }
+    double totalDriversDebt = 0;
+    for (final d in driversSnap.docs) {
+      totalDriversDebt += ((d.data()['debtBalance'] ?? 0) as num).toDouble();
+    }
+
+    if (!context.mounted) return;
+    await showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text('ملخص شغل النهاردة (${now.day}/${now.month}/${now.year})',
+              style: TextStyle(color: kPrimary, fontWeight: FontWeight.bold, fontSize: 15)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('• إجمالي أوردرات اليوم: $totalToday أوردر'),
+              const SizedBox(height: 6),
+              Text('• الأوردرات المكتملة اليوم: $completedToday أوردر',
+                  style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              Text('• صافي أرباح الإدارة اليوم: ${adminProfitToday.toStringAsFixed(1)} ج',
+                  style: const TextStyle(color: Colors.teal, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              Text('• إجمالي المديونية المستحقة عند الكباتن: ${totalDriversDebt.toStringAsFixed(1)} ج',
+                  style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+            ],
+          ),
+          actions: [
+            ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: kPrimary, foregroundColor: Colors.white),
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('تم')),
+          ],
+        ),
+      ),
+    );
+  }
+  
   static Future<void> _editStorePricingDialog(
       BuildContext context, String storeId, Map<String, dynamic> s) async {
     final t1Km =
@@ -1110,6 +1317,71 @@ const SizedBox(height: 12),
                       title: const Text('تشغيل قسم اشحن أي حاجة'),
                       value: disabledMap['shipping'] != true,
                       onChanged: (v) => _toggleService(context, 'shipping', !v),
+                    ),
+                      StreamBuilder<QuerySnapshot>(
+                      stream: FirebaseFirestore.instance
+                          .collection('custom_categories')
+                          .snapshots(),
+                      builder: (context, catSnap) {
+                        final cats = catSnap.data?.docs ?? [];
+                        if (cats.isEmpty) return const SizedBox.shrink();
+                        return Column(
+                          children: cats.map((cd) {
+                            final cm = cd.data() as Map<String, dynamic>;
+                            final nm = (cm['name'] ?? '').toString();
+                            final act = cm['isActive'] != false;
+                            return SwitchListTile(
+                              title: Text('قسم: $nm'),
+                              value: act,
+                              activeColor: kPrimary,
+                              onChanged: (v) async {
+                                await cd.reference.update({'isActive': v});
+                                final updated = List<String>.from(disabledCats);
+                                if (!v) {
+                                  if (!updated.contains(nm)) updated.add(nm);
+                                } else {
+                                  updated.remove(nm);
+                                }
+                                await FirebaseFirestore.instance
+                                    .collection('app_config')
+                                    .doc('pricing')
+                                    .set({'disabledCategories': updated},
+                                        SetOptions(merge: true));
+                                onRefresh();
+                              },
+                            );
+                          }).toList(),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.deepPurple,
+                                foregroundColor: Colors.white),
+                            icon: const Icon(Icons.local_offer, size: 18),
+                            label: const Text('كوبونات الخصم',
+                                style: TextStyle(fontSize: 12)),
+                            onPressed: () => _showPromoCodesDialog(context),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ElevatedButton.icon(
+                            style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.teal.shade800,
+                                foregroundColor: Colors.white),
+                            icon: const Icon(Icons.account_balance_wallet,
+                                size: 18),
+                            label: const Text('ملخص شغل النهاردة',
+                                style: TextStyle(fontSize: 12)),
+                            onPressed: () => _showTodaySummaryDialog(context),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
