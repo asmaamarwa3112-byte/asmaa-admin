@@ -2686,7 +2686,7 @@ const SizedBox(height: 12),
         ),
       ),
     );
-
+  }
       static Future<void> manageStoreMenuDialog(
       BuildContext context, String storeId, String storeName) async {
     final itemNameCtrl = TextEditingController();
