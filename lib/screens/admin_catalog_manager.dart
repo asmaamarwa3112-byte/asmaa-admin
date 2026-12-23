@@ -131,12 +131,72 @@ class AdminCatalogManager {
                                 leading: Icon(getIcon(iconKey), color: getColor(iconKey)),
                                 title: Text(data['name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
                                 trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Switch(value: active, activeColor: kPrimary, onChanged: (v) => d.reference.update({'isActive': v})),
-                                    IconButton(icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20), onPressed: () => d.reference.delete()),
-                                  ],
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: 'تسعيرة خاصة لهذا القسم',
+                            icon: const Icon(Icons.price_change, color: kPrimary, size: 20),
+                            onPressed: () {
+                              final catName = (data['name'] ?? '').toString();
+                              final baseKmC = TextEditingController(text: (data['customFreeKm'] ?? '').toString());
+                              final baseFareC = TextEditingController(text: (data['customBaseFare'] ?? '').toString());
+                              final perKmC = TextEditingController(text: (data['customPerKm'] ?? '').toString());
+                              final drvShareC = TextEditingController(text: (data['customDriverBase'] ?? '').toString());
+                              showDialog(
+                                context: context,
+                                builder: (pCtx) => Directionality(
+                                  textDirection: TextDirection.rtl,
+                                  child: AlertDialog(
+                                    title: Text('تسعيرة قسم: $catName', style: const TextStyle(color: kPrimary, fontSize: 15, fontWeight: FontWeight.bold)),
+                                    content: SingleChildScrollView(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Text('اترك الحقول فارغة لاستخدام تسعيرة الطلبات العامة', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                                          const SizedBox(height: 8),
+                                          TextField(controller: baseKmC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'كيلومترات البداية', border: OutlineInputBorder())),
+                                          const SizedBox(height: 8),
+                                          TextField(controller: baseFareC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'سعر فتح العداد للعميل (ج)', border: OutlineInputBorder())),
+                                          const SizedBox(height: 8),
+                                          TextField(controller: drvShareC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'نصيب المندوب من البداية (ج)', border: OutlineInputBorder())),
+                                          const SizedBox(height: 8),
+                                          TextField(controller: perKmC, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'سعر الكيلو الإضافي (ج)', border: OutlineInputBorder())),
+                                        ],
+                                      ),
+                                    ),
+                                    actions: [
+                                      TextButton(onPressed: () => Navigator.pop(pCtx), child: const Text('إلغاء')),
+                                      ElevatedButton(
+                                        style: ElevatedButton.styleFrom(backgroundColor: kPrimary, foregroundColor: Colors.white),
+                                        onPressed: () async {
+                                          await d.reference.update({
+                                            'customFreeKm': double.tryParse(baseKmC.text.trim()),
+                                            'customBaseFare': double.tryParse(baseFareC.text.trim()),
+                                            'customDriverBase': double.tryParse(drvShareC.text.trim()),
+                                            'customPerKm': double.tryParse(perKmC.text.trim()),
+                                          });
+                                          if (pCtx.mounted) Navigator.pop(pCtx);
+                                          _snack(context, 'تم حفظ التسعيرة الخاصة لقسم $catName');
+                                        },
+                                        child: const Text('حفظ'),
+                                      ),
+                                    ],
+                                  ),
                                 ),
+                              );
+                            },
+                          ),
+                          Switch(
+                            value: active,
+                            activeColor: kPrimary,
+                            onChanged: (v) => d.reference.update({'isActive': v}),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                            onPressed: () => d.reference.delete(),
+                          ),
+                        ],
+                      ),
                               ),
                             );
                           },
