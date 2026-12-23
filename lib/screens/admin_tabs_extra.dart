@@ -373,7 +373,7 @@ const SizedBox(height: 12),
                                   ),
                                   icon: const Icon(Icons.restaurant_menu, size: 18),
                                   label: const Text('الأصناف / المنيو'),
-                                  onPressed: () => _manageStoreMenuDialog(
+                                  onPressed: () => manageStoreMenuDialog(
                                       context, doc.id, (s['name'] ?? '').toString()),
                                 ),
                             
