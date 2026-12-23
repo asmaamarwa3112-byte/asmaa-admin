@@ -7,6 +7,9 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import 'admin_catalog_manager.dart';
+import 'dart:convert';
+import 'dart:io';
+import 'package:image_picker/image_picker.dart';
 
 class AdminExtraTabs {
   static const Color kPrimary = Color(0xFF880E4F);
@@ -2191,115 +2194,57 @@ const SizedBox(height: 12),
                   );
                 },
               ),
-        const Text('شؤون الكباتن', style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
-        StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance.collection('drivers').snapshots(),
-          builder: (context, snap) {
-            final docs = (snap.data?.docs ?? []).where((d) {
-              final m = d.data() as Map<String, dynamic>;
-              final hiddenAt = m['chatHiddenAt'] as Timestamp?;
-              final lastMsgAt = m['lastSupportMsgAt'] as Timestamp?;
-              if (hiddenAt != null &&
-                  (lastMsgAt == null ||
-                      lastMsgAt.millisecondsSinceEpoch <=
-                          hiddenAt.millisecondsSinceEpoch)) {
-                return false;
-              }
-              return true;
-            }).toList();
-            return Column(
-              children: docs.map((d) {
-                final m = d.data() as Map<String, dynamic>;
-                final titleStr = (m['name'] ?? d.id).toString();
-                return ListTile(
-                  leading: const Icon(Icons.two_wheeler, color: kPrimary),
-                  title: Text(titleStr),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.red),
-                    tooltip: 'حذف رسائل الشات',
-                    onPressed: () async {
-                      final msgs = await FirebaseFirestore.instance
-                          .collection('driver_support')
-                          .doc(d.id)
-                          .collection('messages')
-                          .get();
-                      for (final msgDoc in msgs.docs) {
-                        await msgDoc.reference.delete();
-                      }
-                      await d.reference.set(
-                        {'chatHiddenAt': FieldValue.serverTimestamp()},
-                        SetOptions(merge: true),
-                      );
-                      if (context.mounted) {
-                        snack(context, 'تم حذف محادثة الكابتن ($titleStr)');
-                      }
-                    },
-                  ),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => AdminChatScreen(
-                        chatDocPath: 'driver_support/${d.id}/messages',
-                        title: 'دعم: $titleStr',
+            const Text('شات دعم الكباتن:',
+                style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
+            StreamBuilder<QuerySnapshot>(
+              stream:
+                  FirebaseFirestore.instance.collection('drivers').snapshots(),
+              builder: (context, snap) {
+                final docs = (snap.data?.docs ?? []).where((d) {
+                  final m = d.data() as Map<String, dynamic>;
+                  final hiddenAt = m['chatHiddenAt'] as Timestamp?;
+                  final lastMsgAt = m['lastSupportMsgAt'] as Timestamp?;
+                  if (hiddenAt != null &&
+                      (lastMsgAt == null ||
+                          lastMsgAt.millisecondsSinceEpoch <=
+                              hiddenAt.millisecondsSinceEpoch)) {
+                    return false;
+                  }
+                  return true;
+                }).toList();
+                return Column(
+                  children: docs.map((d) {
+                    final m = d.data() as Map<String, dynamic>;
+                    final titleStr = '${m['name'] ?? 'كابتن'} (${d.id})';
+                    return ListTile(
+                      leading: const Icon(Icons.two_wheeler, color: kPrimary),
+                      title: Text(titleStr),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete_outline, color: Colors.red),
+                        tooltip: 'حذف رسائل الشات',
+                        onPressed: () async {
+                          final msgs = await FirebaseFirestore.instance
+                              .collection('driver_support')
+                              .doc(d.id)
+                              .collection('messages')
+                              .get();
+                          for (final msgDoc in msgs.docs) {
+                            await msgDoc.reference.delete();
+                          }
+                          await d.reference.set({
+                            'chatHiddenAt': FieldValue.serverTimestamp(),
+                          }, SetOptions(merge: true));
+                          if (context.mounted) {
+                            snack(context, 'تم حذف محادثة الكابتن ($titleStr)');
+                          }
+                        },
                       ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            );
-          },
-        ),
-        const Divider(),
-        const Text('دعم العملاء', style: TextStyle(fontWeight: FontWeight.bold, color: kAccent)),
-        StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance.collection('clients').snapshots(),
-          builder: (context, snap) {
-            final docs = (snap.data?.docs ?? []).where((d) {
-              final m = d.data() as Map<String, dynamic>;
-              final hiddenAt = m['chatHiddenAt'] as Timestamp?;
-              final lastMsgAt = m['lastSupportMsgAt'] as Timestamp?;
-              if (hiddenAt != null &&
-                  (lastMsgAt == null ||
-                      lastMsgAt.millisecondsSinceEpoch <=
-                          hiddenAt.millisecondsSinceEpoch)) {
-                return false;
-              }
-              return true;
-            }).toList();
-            return Column(
-              children: docs.map((d) {
-                final m = d.data() as Map<String, dynamic>;
-                final titleStr = (m['name'] ?? d.id).toString();
-                return ListTile(
-                  leading: const Icon(Icons.person, color: kAccent),
-                  title: Text(titleStr),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.red),
-                    tooltip: 'حذف رسائل الشات',
-                    onPressed: () async {
-                      final msgs = await FirebaseFirestore.instance
-                          .collection('support_chats')
-                          .doc(d.id)
-                          .collection('messages')
-                          .get();
-                      for (final msgDoc in msgs.docs) {
-                        await msgDoc.reference.delete();
-                      }
-                      await d.reference.set(
-                        {'chatHiddenAt': FieldValue.serverTimestamp()},
-                        SetOptions(merge: true),
-                      );
-                      if (context.mounted) {
-                        snack(context, 'تم حذف محادثة العميل ($titleStr)');
-                      }
-                    },
-                  ),
-                       onTap: () => Navigator.push(
+                      onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => AdminChatScreen(
-                            chatDocPath: 'support_chats/${d.id}/messages',
-                            title: 'عميل: $titleStr',
+                            chatDocPath: 'driver_support/${d.id}/messages',
+                            title: 'دعم: $titleStr',
                           ),
                         ),
                       ),
@@ -2308,13 +2253,44 @@ const SizedBox(height: 12),
                 );
               },
             ),
+            const Divider(),
+            const Text('شات دعم متاجر B2B:',
+                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal)),
+            StreamBuilder<QuerySnapshot>(
+              stream:
+                  FirebaseFirestore.instance.collection('stores').snapshots(),
+              builder: (context, snap) {
+                final docs = snap.data?.docs ?? [];
+                return Column(
+                  children: docs.map((d) {
+                    final m = d.data() as Map<String, dynamic>;
+                    final titleStr = '${m['name'] ?? 'متجر'} (${m['phone'] ?? d.id})';
+                    return ListTile(
+                      leading: const Icon(Icons.store, color: Colors.teal),
+                      title: Text(titleStr),
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => AdminChatScreen(
+                            chatDocPath: 'store_support/${d.id}/messages',
+                            title: 'متجر: $titleStr',
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                );
+              },
+            ),
+            const Divider(),
+            _ClientsDirectoryAndChatSection(isOwner: isOwner),
           ],
         ],
       ),
     );
   }
 
-  static Future<void> _supervisorDialog(BuildContext context,
+    static Future<void> _supervisorDialog(BuildContext context,
       {String? id, Map<String, dynamic>? data}) async {
     final nameC =
         TextEditingController(text: (data?['name'] ?? '').toString());
@@ -2327,7 +2303,7 @@ const SizedBox(height: 12),
     bool pDrv = perms['drivers'] == true;
     bool pStr = perms['stores'] == true;
     bool pPrc = perms['pricing'] == true;
-    bool pSup = perms['support'] ?? true;
+    bool pSup = perms['support'] == true;
 
     await showDialog(
       context: context,
@@ -2335,69 +2311,77 @@ const SizedBox(height: 12),
         builder: (ctx, setSt) => Directionality(
           textDirection: TextDirection.rtl,
           child: AlertDialog(
-            title: Text(id == null ? 'إضافة مشرف جديد' : 'صلاحيات المشرف'),
+            title: Text(id == null ? 'إضافة مشرف جديد' : 'تعديل بيانات وصلاحيات المشرف'),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   TextField(
-                      controller: nameC,
-                      decoration: const InputDecoration(labelText: 'الاسم')),
+                    controller: nameC,
+                    decoration: const InputDecoration(labelText: 'اسم المشرف'),
+                  ),
                   TextField(
-                      controller: phoneC,
-                      enabled: id == null,
-                      keyboardType: TextInputType.phone,
-                      maxLength: 11,
-                      decoration: const InputDecoration(labelText: 'الهاتف')),
+                    controller: phoneC,
+                    keyboardType: TextInputType.phone,
+                    maxLength: 11,
+                    decoration: const InputDecoration(labelText: 'رقم هاتف المشرف (11 رقم)'),
+                  ),
                   TextField(
-                      controller: passC,
-                      decoration:
-                          const InputDecoration(labelText: 'كلمة المرور')),
+                    controller: passC,
+                    decoration: const InputDecoration(labelText: 'كلمة المرور'),
+                  ),
                   CheckboxListTile(
-                      title: const Text('كل الصلاحيات'),
-                      value: pAll,
-                      onChanged: (v) => setSt(() => pAll = v ?? false)),
+                    title: const Text('كل الصلاحيات'),
+                    value: pAll,
+                    onChanged: (v) => setSt(() => pAll = v ?? false),
+                  ),
                   CheckboxListTile(
-                      title: const Text('العمليات'),
-                      value: pOps,
-                      onChanged: (v) => setSt(() => pOps = v ?? false)),
+                    title: const Text('العمليات'),
+                    value: pOps,
+                    onChanged: (v) => setSt(() => pOps = v ?? false),
+                  ),
                   CheckboxListTile(
-                      title: const Text('الكباتن والإيصالات'),
-                      value: pDrv,
-                      onChanged: (v) => setSt(() => pDrv = v ?? false)),
+                    title: const Text('الكباتن والإيصالات'),
+                    value: pDrv,
+                    onChanged: (v) => setSt(() => pDrv = v ?? false),
+                  ),
                   CheckboxListTile(
-                      title: const Text('متاجر B2B'),
-                      value: pStr,
-                      onChanged: (v) => setSt(() => pStr = v ?? false)),
+                    title: const Text('متاجر B2B'),
+                    value: pStr,
+                    onChanged: (v) => setSt(() => pStr = v ?? false),
+                  ),
                   CheckboxListTile(
-                      title: const Text('التسعير والإعدادات'),
-                      value: pPrc,
-                      onChanged: (v) => setSt(() => pPrc = v ?? false)),
+                    title: const Text('التسعير والإعلانات'),
+                    value: pPrc,
+                    onChanged: (v) => setSt(() => pPrc = v ?? false),
+                  ),
                   CheckboxListTile(
-                      title: const Text('الدعم الفني'),
-                      value: pSup,
-                    onChanged: (v) => setSt(() => pSup = v ?? false)),
+                    title: const Text('الدعم الفني'),
+                    value: pSup,
+                    onChanged: (v) => setSt(() => pSup = v ?? false),
+                  ),
                 ],
               ),
             ),
             actions: [
               TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('إلغاء')),
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء'),
+              ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
                     backgroundColor: kPrimary, foregroundColor: Colors.white),
                 onPressed: () async {
                   final ph = phoneC.text.trim();
-                  if (ph.length < 11 || nameC.text.trim().isEmpty) return;
-                  await FirebaseFirestore.instance
-                      .collection('supervisors')
-                      .doc(ph)
-                      .set({
+                  if (ph.length < 11 || nameC.text.trim().isEmpty) {
+                    snack(context, 'أدخل اسم المشرف ورقم هاتف من 11 رقماً', isError: true);
+                    return;
+                  }
+                  final payload = <String, dynamic>{
                     'name': nameC.text.trim(),
                     'phone': ph,
                     'password': passC.text.trim(),
-                    'isActive': true,
+                    'isActive': data?['isActive'] ?? true,
                     'permissions': {
                       'all': pAll,
                       'operations': pOps,
@@ -2406,9 +2390,27 @@ const SizedBox(height: 12),
                       'pricing': pPrc,
                       'support': pSup,
                     },
-                  }, SetOptions(merge: true));
+                  };
+                  if (id != null && id != ph) {
+                    if (data?['dailyReports'] != null) {
+                      payload['dailyReports'] = data!['dailyReports'];
+                    }
+                    await FirebaseFirestore.instance
+                        .collection('supervisors')
+                        .doc(ph)
+                        .set(payload, SetOptions(merge: true));
+                    await FirebaseFirestore.instance
+                        .collection('supervisors')
+                        .doc(id)
+                        .delete();
+                  } else {
+                    await FirebaseFirestore.instance
+                        .collection('supervisors')
+                        .doc(ph)
+                        .set(payload, SetOptions(merge: true));
+                  }
                   if (ctx.mounted) Navigator.pop(ctx);
-                  snack(context, 'تم حفظ المشرف وصلاحياته');
+                  snack(context, 'تم حفظ بيانات المشرف وصلاحياته');
                 },
                 child: const Text('حفظ'),
               ),
@@ -2418,130 +2420,344 @@ const SizedBox(height: 12),
       ),
     );
   }
-    static Future<void> _manageStoreMenuDialog(
+
+      static Future<void> manageStoreMenuDialog(
       BuildContext context, String storeId, String storeName) async {
     final itemNameCtrl = TextEditingController();
     final itemPriceCtrl = TextEditingController();
+    String? pickedImgB64;
+
+    Future<void> pickMenuImg(ImageSource src, StateSetter setSt) async {
+      final f = await ImagePicker().pickImage(
+        source: src,
+        imageQuality: 50,
+        maxWidth: 700,
+      );
+      if (f == null) return;
+      final bytes = await File(f.path).readAsBytes();
+      setSt(() => pickedImgB64 = base64Encode(bytes));
+    }
 
     await showDialog(
       context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: Text('أصناف ومنتجات: $storeName',
-              style: TextStyle(color: kPrimary, fontWeight: FontWeight.bold, fontSize: 15)),
-          content: SizedBox(
-            width: double.maxFinite,
-            height: 400,
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: TextField(
-                        controller: itemNameCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'اسم الصنف / الدواء',
-                          border: OutlineInputBorder(),
-                          isDense: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSt) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: Text('أصناف ومنتجات: $storeName',
+                style: TextStyle(
+                    color: kPrimary,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15)),
+            content: SizedBox(
+              width: double.maxFinite,
+              height: 440,
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        flex: 2,
+                        child: TextField(
+                          controller: itemNameCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'اسم الصنف / الدواء',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: TextField(
-                        controller: itemPriceCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'السعر (ج)',
-                          border: OutlineInputBorder(),
-                          isDense: true,
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: TextField(
+                          controller: itemPriceCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'السعر (ج)',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: kPrimary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.camera_alt, size: 17),
+                          label: const Text('كاميرا', style: TextStyle(fontSize: 12)),
+                          onPressed: () => pickMenuImg(ImageSource.camera, setSt),
+                        ),
                       ),
-                      onPressed: () async {
-                        final name = itemNameCtrl.text.trim();
-                        final price = double.tryParse(itemPriceCtrl.text.trim()) ?? 0;
-                        if (name.isEmpty || price <= 0) return;
-                        await FirebaseFirestore.instance
-                            .collection('stores')
-                            .doc(storeId)
-                            .collection('menu_items')
-                            .add({
-                          'name': name,
-                          'price': price,
-                          'isAvailable': true,
-                          'createdAt': FieldValue.serverTimestamp(),
-                        });
-                        itemNameCtrl.clear();
-                        itemPriceCtrl.clear();
-                      },
-                      child: const Icon(Icons.add),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          icon: const Icon(Icons.photo_library, size: 17),
+                          label: const Text('استوديو', style: TextStyle(fontSize: 12)),
+                          onPressed: () => pickMenuImg(ImageSource.gallery, setSt),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: kPrimary,
+                          foregroundColor: Colors.white,
+                        ),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('إضافة'),
+                        onPressed: () async {
+                          final name = itemNameCtrl.text.trim();
+                          final price =
+                              double.tryParse(itemPriceCtrl.text.trim()) ?? 0;
+                          if (name.isEmpty || price <= 0) return;
+                          await FirebaseFirestore.instance
+                              .collection('stores')
+                              .doc(storeId)
+                              .collection('menu_items')
+                              .add({
+                            'name': name,
+                            'price': price,
+                            'imageBase64': pickedImgB64 ?? '',
+                            'isAvailable': true,
+                            'createdAt': FieldValue.serverTimestamp(),
+                          });
+                          itemNameCtrl.clear();
+                          itemPriceCtrl.clear();
+                          setSt(() => pickedImgB64 = null);
+                        },
+                      ),
+                    ],
+                  ),
+                  if (pickedImgB64 != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.memory(
+                              base64Decode(pickedImgB64!),
+                              width: 46,
+                              height: 46,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Text('تم اختيار صورة الصنف ✅',
+                              style: TextStyle(
+                                  color: Colors.green,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12)),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
-                const Divider(height: 18),
-                Expanded(
-                  child: StreamBuilder<QuerySnapshot>(
-                    stream: FirebaseFirestore.instance
-                        .collection('stores')
-                        .doc(storeId)
-                        .collection('menu_items')
-                        .orderBy('createdAt', descending: true)
-                        .snapshots(),
-                    builder: (context, snap) {
-                      if (!snap.hasData) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-                      final items = snap.data!.docs;
-                      if (items.isEmpty) {
-                        return const Center(
-                          child: Text('لا توجد أصناف مسجلة لهذا المتجر بعد',
-                              style: TextStyle(color: Colors.black54)),
-                        );
-                      }
-                      return ListView.separated(
-                        itemCount: items.length,
-                        separatorBuilder: (_, __) => const Divider(height: 1),
-                        itemBuilder: (context, i) {
-                          final itemDoc = items[i];
-                          final data = itemDoc.data() as Map<String, dynamic>;
-                          return ListTile(
-                            dense: true,
-                            title: Text((data['name'] ?? '').toString(),
-                                style: const TextStyle(fontWeight: FontWeight.bold)),
-                            subtitle: Text('${data['price'] ?? 0} ج.م',
-                                style: TextStyle(color: kPrimary)),
-                            trailing: IconButton(
-                              icon: const Icon(Icons.delete, color: Colors.red, size: 20),
-                              onPressed: () => itemDoc.reference.delete(),
+                  const Divider(height: 14),
+                  Expanded(
+                    child: StreamBuilder<QuerySnapshot>(
+                      stream: FirebaseFirestore.instance
+                          .collection('stores')
+                          .doc(storeId)
+                          .collection('menu_items')
+                          .orderBy('createdAt', descending: true)
+                          .snapshots(),
+                      builder: (context, snap) {
+                        if (!snap.hasData) {
+                          return Center(
+                              child:
+                                  CircularProgressIndicator(color: kPrimary));
+                        }
+                        final items = snap.data!.docs;
+                        if (items.isEmpty) {
+                          return const Center(
+                            child: Text(
+                              'لا توجد أصناف مسجلة لهذا المتجر بعد',
+                              style: TextStyle(color: Colors.black54),
                             ),
                           );
-                        },
-                      );
-                    },
+                        }
+                        return ListView.separated(
+                          itemCount: items.length,
+                          separatorBuilder: (_, __) => const Divider(height: 1),
+                          itemBuilder: (context, i) {
+                            final itemDoc = items[i];
+                            final data =
+                                itemDoc.data() as Map<String, dynamic>;
+                            final imgB64 =
+                                (data['imageBase64'] ?? '').toString();
+                            return ListTile(
+                              dense: true,
+                              leading: imgB64.isNotEmpty
+                                  ? ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: Image.memory(
+                                        base64Decode(imgB64),
+                                        width: 44,
+                                        height: 44,
+                                        fit: BoxFit.cover,
+                                      ),
+                                    )
+                                  : Icon(Icons.shopping_bag, color: kPrimary),
+                              title: Text(
+                                (data['name'] ?? '').toString(),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold),
+                              ),
+                              subtitle: Text(
+                                '${data['price'] ?? 0} ج.م',
+                                style: TextStyle(color: kPrimary),
+                              ),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.delete,
+                                    color: Colors.red, size: 20),
+                                onPressed: () => itemDoc.reference.delete(),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
+            actions: [
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: kPrimary, foregroundColor: Colors.white),
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إغلاق'),
+              ),
+            ],
           ),
-          actions: [
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: kPrimary, foregroundColor: Colors.white),
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('إغلاق'),
-            ),
-          ],
         ),
       ),
+    );
+  }
+}
+class _ClientsDirectoryAndChatSection extends StatefulWidget {
+  final bool isOwner;
+  const _ClientsDirectoryAndChatSection({required this.isOwner});
+
+  @override
+  State<_ClientsDirectoryAndChatSection> createState() =>
+      _ClientsDirectoryAndChatSectionState();
+}
+
+class _ClientsDirectoryAndChatSectionState
+    extends State<_ClientsDirectoryAndChatSection> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'العملاء المسجلون وشات الدعم:',
+          style: TextStyle(
+              fontWeight: FontWeight.bold,
+              color: Color(0xFFD81B60),
+              fontSize: 15),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          onChanged: (v) => setState(() => _q = v.trim()),
+          decoration: InputDecoration(
+            hintText: 'ابحث عن عميل بالاسم أو رقم الموبايل...',
+            prefixIcon: const Icon(Icons.search, color: Color(0xFF880E4F)),
+            filled: true,
+            fillColor: Colors.white,
+            isDense: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        const SizedBox(height: 8),
+        StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance.collection('clients').snapshots(),
+          builder: (context, snap) {
+            if (!snap.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final docs = snap.data!.docs.where((d) {
+              final m = d.data() as Map<String, dynamic>;
+              if (_q.isEmpty) return true;
+              final nm = (m['name'] ?? '').toString().toLowerCase();
+              final ph = '${d.id} ${m['phone'] ?? ''}';
+              return nm.contains(_q.toLowerCase()) || ph.contains(_q);
+            }).toList();
+
+            if (docs.isEmpty) {
+              return const Padding(
+                padding: EdgeInsets.all(12),
+                child: Text('لا يوجد عملاء مطابقون للبحث'),
+              );
+            }
+
+            return Column(
+              children: docs.map((d) {
+                final m = d.data() as Map<String, dynamic>;
+                final name = (m['name'] ?? 'عميل').toString();
+                final phone = (m['phone'] ?? d.id).toString();
+                final pts = m['points'] ?? 0;
+                final cancelDebt = m['pendingCancelFee'] ?? 0;
+                final isBlocked = m['isBlocked'] == true;
+                return Card(
+                  color: isBlocked ? Colors.red.shade50 : Colors.white,
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      backgroundColor: Color(0xFFFCE4EC),
+                      child: Icon(Icons.person, color: Color(0xFFD81B60)),
+                    ),
+                    title: Text('$name ($phone)',
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    subtitle: Text(
+                      'النقاط: $pts | غرامة إلغاء معلقة: $cancelDebt ج',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'فتح شات العميل',
+                          icon: const Icon(Icons.chat, color: Color(0xFF880E4F)),
+                          onPressed: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => AdminChatScreen(
+                                chatDocPath: 'support_chats/${d.id}/messages',
+                                title: 'عميل: $name ($phone)',
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (widget.isOwner) ...[
+                          IconButton(
+                            tooltip: isBlocked ? 'فك حظر العميل' : 'حظر العميل',
+                            icon: Icon(
+                              isBlocked ? Icons.lock_open : Icons.block,
+                              color: isBlocked ? Colors.green : Colors.orange,
+                            ),
+                            onPressed: () => d.reference
+                                .update({'isBlocked': !isBlocked}),
+                          ),
+                          IconButton(
+                            tooltip: 'حذف العميل نهائياً',
+                            icon: const Icon(Icons.delete_forever,
+                                color: Colors.red),
+                            onPressed: () => d.reference.delete(),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ],
     );
   }
 }
