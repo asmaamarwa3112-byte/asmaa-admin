@@ -2461,94 +2461,11 @@ const SizedBox(height: 12),
                   );
                 },
               ),
-            const Text('شات دعم الكباتن:',
-                style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
-            StreamBuilder<QuerySnapshot>(
-              stream:
-                  FirebaseFirestore.instance.collection('drivers').snapshots(),
-              builder: (context, snap) {
-                final docs = (snap.data?.docs ?? []).where((d) {
-                  final m = d.data() as Map<String, dynamic>;
-                  final hiddenAt = m['chatHiddenAt'] as Timestamp?;
-                  final lastMsgAt = m['lastSupportMsgAt'] as Timestamp?;
-                  if (hiddenAt != null &&
-                      (lastMsgAt == null ||
-                          lastMsgAt.millisecondsSinceEpoch <=
-                              hiddenAt.millisecondsSinceEpoch)) {
-                    return false;
-                  }
-                  return true;
-                }).toList();
-                return Column(
-                  children: docs.map((d) {
-                    final m = d.data() as Map<String, dynamic>;
-                    final titleStr = '${m['name'] ?? 'كابتن'} (${d.id})';
-                    return ListTile(
-                      leading: const Icon(Icons.two_wheeler, color: kPrimary),
-                      title: Text(titleStr),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline, color: Colors.red),
-                        tooltip: 'حذف رسائل الشات',
-                        onPressed: () async {
-                          final msgs = await FirebaseFirestore.instance
-                              .collection('driver_support')
-                              .doc(d.id)
-                              .collection('messages')
-                              .get();
-                          for (final msgDoc in msgs.docs) {
-                            await msgDoc.reference.delete();
-                          }
-                          await d.reference.set({
-                            'chatHiddenAt': FieldValue.serverTimestamp(),
-                          }, SetOptions(merge: true));
-                          if (context.mounted) {
-                            snack(context, 'تم حذف محادثة الكابتن ($titleStr)');
-                          }
-                        },
-                      ),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => AdminChatScreen(
-                            chatDocPath: 'driver_support/${d.id}/messages',
-                            title: 'دعم: $titleStr',
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                );
-              },
-            ),
+            _DriversChatSearchSection(),
             const Divider(),
-            const Text('شات دعم متاجر B2B:',
-                style: TextStyle(fontWeight: FontWeight.bold, color: Colors.teal)),
-            StreamBuilder<QuerySnapshot>(
-              stream:
-                  FirebaseFirestore.instance.collection('stores').snapshots(),
-              builder: (context, snap) {
-                final docs = snap.data?.docs ?? [];
-                return Column(
-                  children: docs.map((d) {
-                    final m = d.data() as Map<String, dynamic>;
-                    final titleStr = '${m['name'] ?? 'متجر'} (${m['phone'] ?? d.id})';
-                    return ListTile(
-                      leading: const Icon(Icons.store, color: Colors.teal),
-                      title: Text(titleStr),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => AdminChatScreen(
-                            chatDocPath: 'store_support/${d.id}/messages',
-                            title: 'متجر: $titleStr',
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                );
-              },
-            ),
+            _StoresChatSearchSection(),
+            const Divider(),
+            _ClientsDirectoryAndChatSection(isOwner: isOwner),
             const Divider(),
             _ClientsDirectoryAndChatSection(isOwner: isOwner),
           ],
@@ -3016,6 +2933,179 @@ class _ClientsDirectoryAndChatSectionState
                           ),
                         ],
                       ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+class _DriversChatSearchSection extends StatefulWidget {
+  @override
+  State<_DriversChatSearchSection> createState() =>
+      _DriversChatSearchSectionState();
+}
+
+class _DriversChatSearchSectionState extends State<_DriversChatSearchSection> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('شات دعم الكباتن:',
+            style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF880E4F),
+                fontSize: 15)),
+        const SizedBox(height: 6),
+        TextField(
+          onChanged: (v) => setState(() => _q = v.trim()),
+          decoration: InputDecoration(
+            hintText: 'ابحث عن كابتن بالاسم أو رقم الموبايل...',
+            prefixIcon: const Icon(Icons.search, color: Color(0xFF880E4F)),
+            filled: true,
+            fillColor: Colors.white,
+            isDense: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        const SizedBox(height: 6),
+        StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance.collection('drivers').snapshots(),
+          builder: (context, snap) {
+            final docs = (snap.data?.docs ?? []).where((d) {
+              final m = d.data() as Map<String, dynamic>;
+              final hiddenAt = m['chatHiddenAt'] as Timestamp?;
+              final lastMsgAt = m['lastSupportMsgAt'] as Timestamp?;
+              if (hiddenAt != null &&
+                  (lastMsgAt == null ||
+                      lastMsgAt.millisecondsSinceEpoch <=
+                          hiddenAt.millisecondsSinceEpoch)) {
+                return false;
+              }
+              if (_q.isEmpty) return true;
+              final nm = (m['name'] ?? '').toString().toLowerCase();
+              return nm.contains(_q.toLowerCase()) || d.id.contains(_q);
+            }).toList();
+            return Column(
+              children: docs.map((d) {
+                final m = d.data() as Map<String, dynamic>;
+                final titleStr = '${m['name'] ?? 'كابتن'} (${d.id})';
+                return Card(
+                  color: Colors.white,
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      backgroundColor: Color(0xFFFCE4EC),
+                      child: Icon(Icons.two_wheeler, color: Color(0xFF880E4F)),
+                    ),
+                    title: Text(titleStr,
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Colors.red),
+                      onPressed: () async {
+                        final msgs = await FirebaseFirestore.instance
+                            .collection('driver_support')
+                            .doc(d.id)
+                            .collection('messages')
+                            .get();
+                        for (final msgDoc in msgs.docs) {
+                          await msgDoc.reference.delete();
+                        }
+                        await d.reference.set({
+                          'chatHiddenAt': FieldValue.serverTimestamp(),
+                        }, SetOptions(merge: true));
+                      },
+                    ),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => AdminChatScreen(
+                          chatDocPath: 'driver_support/${d.id}/messages',
+                          title: 'دعم: $titleStr',
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _StoresChatSearchSection extends StatefulWidget {
+  @override
+  State<_StoresChatSearchSection> createState() =>
+      _StoresChatSearchSectionState();
+}
+
+class _StoresChatSearchSectionState extends State<_StoresChatSearchSection> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('شات دعم متاجر B2B:',
+            style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Colors.teal,
+                fontSize: 15)),
+        const SizedBox(height: 6),
+        TextField(
+          onChanged: (v) => setState(() => _q = v.trim()),
+          decoration: InputDecoration(
+            hintText: 'ابحث عن متجر أو صيدلية بالاسم أو الرقم...',
+            prefixIcon: const Icon(Icons.search, color: Colors.teal),
+            filled: true,
+            fillColor: Colors.white,
+            isDense: true,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        const SizedBox(height: 6),
+        StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance.collection('stores').snapshots(),
+          builder: (context, snap) {
+            final docs = (snap.data?.docs ?? []).where((d) {
+              final m = d.data() as Map<String, dynamic>;
+              if (_q.isEmpty) return true;
+              final nm = (m['name'] ?? '').toString().toLowerCase();
+              final ph = '${m['phone'] ?? ''} ${d.id}';
+              return nm.contains(_q.toLowerCase()) || ph.contains(_q);
+            }).toList();
+            return Column(
+              children: docs.map((d) {
+                final m = d.data() as Map<String, dynamic>;
+                final titleStr =
+                    '${m['name'] ?? 'متجر'} (${m['phone'] ?? d.id})';
+                return Card(
+                  color: Colors.white,
+                  child: ListTile(
+                    leading: const CircleAvatar(
+                      backgroundColor: Color(0xFFE0F2F1),
+                      child: Icon(Icons.store, color: Colors.teal),
+                    ),
+                    title: Text(titleStr,
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => AdminChatScreen(
+                          chatDocPath: 'store_support/${d.id}/messages',
+                          title: 'متجر: $titleStr',
+                        ),
+                      ),
                     ),
                   ),
                 );
