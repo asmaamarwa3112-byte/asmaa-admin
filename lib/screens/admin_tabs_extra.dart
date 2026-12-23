@@ -1408,7 +1408,7 @@ const SizedBox(height: 12),
             final clientUrlCtrl = TextEditingController(
                 text: (cfg['clientUpdateUrl'] ?? '').toString());
             final driverUrlCtrl = TextEditingController(
-                text: (cfg['driverUpdateUrl'] ?? '').toString());
+              text: (cfg['driverUpdateUrl'] ?? '').toString());
 
             await showDialog(
               context: context,
@@ -1459,6 +1459,14 @@ const SizedBox(height: 12),
                             border: OutlineInputBorder(),
                           ),
                         ),
+                        const SizedBox(height: 8),
+TextField(
+  controller: adminUrlCtrl,
+  decoration: const InputDecoration(
+    labelText: 'رابط تحديث تطبيق الإدارة (Drive / GitHub)',
+    border: OutlineInputBorder(),
+  ),
+),
                       ],
                     ),
                   ),
@@ -1480,6 +1488,7 @@ const SizedBox(height: 12),
                           'clientUpdateUrl': clientUrlCtrl.text.trim(),
                           'driverUpdateUrl': driverUrlCtrl.text.trim(),
                         }, SetOptions(merge: true));
+                        'adminUpdateUrl': adminUrlCtrl.text.trim(),
                         if (ctx.mounted) Navigator.pop(ctx);
                         if (context.mounted) {
                           snack(context, 'تم حفظ إعدادات التحديث الإجباري بنجاح');
@@ -1515,25 +1524,77 @@ const SizedBox(height: 12),
           label: const Text('تقرير أرباح الإدارة وتقفيل الشهر المفصل'),
           onPressed: () => _showAdminProfitReport(context),
         ),
-              const SizedBox(height: 12),
-              Center(
-                child: Column(
-                  children: [
-                    const Text('QR Code مشاركة منظومة أسماء المصطفى',
+                    const SizedBox(height: 12),
+                    const Center(
+                      child: Text(
+                        'أكواد QR تحميل ومشاركة تطبيقات المنظومة',
                         style: TextStyle(
-                            fontWeight: FontWeight.bold, color: kPrimary)),
-                    const SizedBox(height: 6),
-                    Container(
-                      color: Colors.white,
-                      padding: const EdgeInsets.all(8),
-                      child: QrImageView(
-                      data: (cfg['appDriveLink'] ?? 'https://google.com').toString(),
-                        version: QrVersions.auto,
-                        size: 130,
+                            fontWeight: FontWeight.bold, color: Color(0xFF880E4F)),
                       ),
                     ),
-                  ],
-                ),
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        Column(
+                          children: [
+                            Container(
+                              color: Colors.white,
+                              padding: const EdgeInsets.all(6),
+                              child: QrImageView(
+                                data: (cfg['clientUpdateUrl'] ??
+                                        'https://google.com')
+                                    .toString(),
+                                version: QrVersions.auto,
+                                size: 95,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text('تطبيق العميل',
+                                style: TextStyle(
+                                    fontSize: 11, fontWeight: FontWeight.bold)),
+                          ],
+                        ),
+                        Column(
+                          children: [
+                            Container(
+                              color: Colors.white,
+                              padding: const EdgeInsets.all(6),
+                              child: QrImageView(
+                                data: (cfg['driverUpdateUrl'] ??
+                                        'https://google.com')
+                                    .toString(),
+                                version: QrVersions.auto,
+                                size: 95,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text('تطبيق الكابتن',
+                                style: TextStyle(
+                                    fontSize: 11, fontWeight: FontWeight.bold)),
+                          ],
+                        ),
+                        Column(
+                          children: [
+                            Container(
+                              color: Colors.white,
+                              padding: const EdgeInsets.all(6),
+                              child: QrImageView(
+                                data: (cfg['adminUpdateUrl'] ??
+                                        'https://google.com')
+                                    .toString(),
+                                version: QrVersions.auto,
+                                size: 95,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text('تطبيق الإدارة',
+                                style: TextStyle(
+                                    fontSize: 11, fontWeight: FontWeight.bold)),
+                          ],
+                        ),
+                      ],
+                    ),
               ),
             ],
           );
