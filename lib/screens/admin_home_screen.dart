@@ -100,9 +100,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       });
     });
 
-     await Geolocator.requestPermission();
-    _supPosSub?.cancel();
-        Future<void> pushSupPos(Position pos) async {
+    await Geolocator.requestPermission();
+    Future<void> pushSupPos(Position pos) async {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt('sup_sec_$_todayKey', _supWorkSecondsToday);
       await FirebaseFirestore.instance
@@ -119,30 +118,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       }, SetOptions(merge: true));
     }
 
-    _supPosSub?.cancel();
-    _supPosSub = Geolocator.getPositionStream(
-      locationSettings: AndroidSettings(
-        accuracy: LocationAccuracy.bestForNavigation,
-        distanceFilter: 0,
-        intervalDuration: const Duration(seconds: 10),
-        foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: 'إدارة أسماء المصطفى - المشرف نشط',
-          notificationText: 'جاري مشاركة الموقع المباشر للمشرف في الخلفية',
-          enableWakeLock: true,
-        ),
-      ),
-    ).listen((pos) async {
-      _supWorkSecondsToday += 10;
-      await pushSupPos(pos);
-    });
-
     _supHeartbeatTimer?.cancel();
-    _supHeartbeatTimer = Timer.periodic(const Duration(seconds: 15), (_) async {
+    _supHeartbeatTimer = Timer.periodic(const Duration(seconds: 60), (_) async {
       try {
         final pos = await Geolocator.getCurrentPosition(
           desiredAccuracy: LocationAccuracy.high,
         );
-        _supWorkSecondsToday += 15;
+        _supWorkSecondsToday += 60;
         await pushSupPos(pos);
       } catch (_) {}
     });
@@ -292,7 +274,26 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       }
     });
   }
-
+    bool initialLiveAlertsDone = false;
+    FirebaseFirestore.instance
+        .collection('admin_live_alerts')
+        .snapshots()
+        .listen((snap) {
+      if (!initialLiveAlertsDone) {
+        initialLiveAlertsDone = true;
+        return;
+      }
+      for (final ch in snap.docChanges) {
+        if (ch.type == DocumentChangeType.added) {
+          final m = ch.doc.data() ?? {};
+          _notifyAdmin(
+            (m['title'] ?? 'تنبيه إداري جديد').toString(),
+            (m['body'] ?? '').toString(),
+          );
+        }
+      }
+    });
+  
   Future<void> _notifyAdmin(String title, String body) async {
     try {
       await SystemSound.play(SystemSoundType.alert);
@@ -1173,6 +1174,143 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                     .firstWhere((s) => s.id == storeId)['name'] ??
                                 '')
                                 .toString();
+  Future<void> _editDriverDialog(
+      String driverId, Map<String, dynamic> d) async {
+    final nameC = TextEditingController(text: (d['name'] ?? '').toString());
+    final phoneC =
+        TextEditingController(text: (d['phone'] ?? driverId).toString());
+    final plateC =
+        TextEditingController(text: (d['plateNumber'] ?? '').toString());
+    String vehicleType = (d['vehicleType'] ?? 'bike').toString();
+    String gov = (d['governorate'] ?? 'القاهرة').toString();
+    final zoneC =
+        TextEditingController(text: (d['zone'] ?? 'البساتين').toString());
+    final debtC =
+        TextEditingController(text: (d['customMaxDebt'] ?? 0).toString());
+    String spec = (d['specialty'] ?? 'normal').toString();
+    String storeId = (d['assignedStoreId'] ?? '').toString();
+    String storeName = (d['assignedStoreName'] ?? '').toString();
+    final storesSnap =
+        await FirebaseFirestore.instance.collection('stores').get();
+    if (!mounted) return;
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSt) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            title: Text('تعديل بيانات الكابتن: ${d['name'] ?? ''}'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameC,
+                    decoration: const InputDecoration(labelText: 'اسم الكابتن'),
+                  ),
+                  TextField(
+                    controller: phoneC,
+                    keyboardType: TextInputType.phone,
+                    maxLength: 11,
+                    decoration: const InputDecoration(labelText: 'رقم الموبايل'),
+                  ),
+                  DropdownButtonFormField<String>(
+                    value: ['bike', 'car', 'tricycle', 'truck']
+                            .contains(vehicleType)
+                        ? vehicleType
+                        : 'bike',
+                    decoration: const InputDecoration(labelText: 'نوع المركبة'),
+                    items: const [
+                      DropdownMenuItem(value: 'bike', child: Text('موتوسيكل')),
+                      DropdownMenuItem(
+                          value: 'car', child: Text('سيارة مكيفة')),
+                      DropdownMenuItem(
+                          value: 'tricycle', child: Text('تروسيكل نقل')),
+                      DropdownMenuItem(
+                          value: 'truck', child: Text('عربية نقل')),
+                    ],
+                    onChanged: (v) => setSt(() => vehicleType = v!),
+                  ),
+                  TextField(
+                    controller: plateC,
+                    decoration: const InputDecoration(labelText: 'رقم اللوحة'),
+                  ),
+                  DropdownButtonFormField<String>(
+                    value: AdminExtraTabs.kGovCenters.containsKey(gov)
+                        ? gov
+                        : 'القاهرة',
+                    decoration: const InputDecoration(labelText: 'المحافظة'),
+                    items: AdminExtraTabs.kGovCenters.keys
+                        .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) {
+                        setSt(() {
+                          gov = v;
+                          zoneC.text =
+                              (AdminExtraTabs.kGovCenters[v] ?? ['المركز الرئيسي'])
+                                  .first;
+                        });
+                      }
+                    },
+                  ),
+                  DropdownButtonFormField<String>(
+                    value: (AdminExtraTabs.kGovCenters[gov] ?? [])
+                            .contains(zoneC.text)
+                        ? zoneC.text
+                        : (AdminExtraTabs.kGovCenters[gov] ?? ['المركز الرئيسي'])
+                            .first,
+                    decoration: const InputDecoration(labelText: 'المركز / الزون'),
+                    items: (AdminExtraTabs.kGovCenters[gov] ?? ['المركز الرئيسي'])
+                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                        .toList(),
+                    onChanged: (v) {
+                      if (v != null) setSt(() => zoneC.text = v);
+                    },
+                  ),
+                  TextField(
+                    controller: debtC,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                        labelText: 'حد المديونية الخاص (0 = عام)'),
+                  ),
+                  DropdownButtonFormField<String>(
+                    value: ['normal', 'ride', 'banota', 'shipping', 'b2b_only']
+                            .contains(spec)
+                        ? spec
+                        : 'normal',
+                    decoration: const InputDecoration(labelText: 'التخصص'),
+                    items: const [
+                      DropdownMenuItem(value: 'normal', child: Text('طلبات')),
+                      DropdownMenuItem(value: 'ride', child: Text('مشوار')),
+                      DropdownMenuItem(value: 'banota', child: Text('بنوتة')),
+                      DropdownMenuItem(value: 'shipping', child: Text('شحن')),
+                      DropdownMenuItem(
+                          value: 'b2b_only',
+                          child: Text('مندوب متاجر B2B فقط')),
+                    ],
+                    onChanged: (v) => setSt(() => spec = v!),
+                  ),
+                  DropdownButtonFormField<String>(
+                    value: storesSnap.docs.any((s) => s.id == storeId)
+                        ? storeId
+                        : '',
+                    decoration: const InputDecoration(labelText: 'متجر B2B'),
+                    items: [
+                      const DropdownMenuItem(value: '', child: Text('عام')),
+                      ...storesSnap.docs.map((s) => DropdownMenuItem(
+                          value: s.id, child: Text(s['name'] ?? s.id))),
+                    ],
+                    onChanged: (v) {
+                      setSt(() {
+                        storeId = v ?? '';
+                        storeName = storeId.isEmpty
+                            ? ''
+                            : (storesSnap.docs.firstWhere(
+                                        (s) => s.id == storeId)['name'] ??
+                                    '')
+                                .toString();
                       });
                     },
                   ),
@@ -1191,6 +1329,10 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       .collection('drivers')
                       .doc(driverId)
                       .update({
+                    'name': nameC.text.trim(),
+                    'phone': phoneC.text.trim(),
+                    'vehicleType': vehicleType,
+                    'plateNumber': plateC.text.trim(),
                     'isApproved': true,
                     'zone': zoneC.text.trim(),
                     'governorate': gov,
@@ -1199,18 +1341,22 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     'assignedStoreId': storeId,
                     'assignedStoreName': storeName,
                   });
-                      await FirebaseFirestore.instance.collection('driver_notifications').add({
-                      'driverId': driverId,
-                      'title': d['isApproved'] == true ? 'تم تحديث بيانات حسابك' : 'تم اعتماد حسابك بنجاح! 🎉',
-                      'body': 'تم تفعيل حسابك في زون ${zoneC.text.trim()} ويمكنك الآن استقبال الطلبات.',
-                      'isRead': false,
-                      'createdAt': FieldValue.serverTimestamp(),
-                    });
-                  
+                  await FirebaseFirestore.instance
+                      .collection('driver_notifications')
+                      .add({
+                    'driverId': driverId,
+                    'title': d['isApproved'] == true
+                        ? 'تم تحديث بيانات حسابك'
+                        : 'تم اعتماد حسابك بنجاح! 🎉',
+                    'body':
+                        'تم تفعيل حسابك ويمكنك الآن استقبال الطلبات.',
+                    'isRead': false,
+                    'createdAt': FieldValue.serverTimestamp(),
+                  });
                   await _logSupAction('driversApproved');
                   if (ctx.mounted) Navigator.pop(ctx);
                   if (mounted) {
-                    AdminExtraTabs.snack(context, 'تم الحفظ والاعتماد');
+                    AdminExtraTabs.snack(context, 'تم حفظ بيانات الكابتن واعتماده');
                   }
                 },
                 child: const Text('حفظ'),
@@ -1221,7 +1367,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       ),
     );
   }
-}
+                        
 class AsmaaAdminWatermark extends StatefulWidget {
   final Widget child;
   const AsmaaAdminWatermark({super.key, required this.child});
