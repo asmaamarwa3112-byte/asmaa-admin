@@ -1409,7 +1409,9 @@ const SizedBox(height: 12),
                 text: (cfg['clientUpdateUrl'] ?? '').toString());
             final driverUrlCtrl = TextEditingController(
               text: (cfg['driverUpdateUrl'] ?? '').toString());
-
+            final adminUrlCtrl = TextEditingController(
+              text: (cfg['adminUpdateUrl'] ?? '').toString());
+            
             await showDialog(
               context: context,
               builder: (ctx) => Directionality(
@@ -1487,8 +1489,8 @@ TextField(
                           'minDriverVersion': int.tryParse(driverVerCtrl.text.trim()) ?? 1,
                           'clientUpdateUrl': clientUrlCtrl.text.trim(),
                           'driverUpdateUrl': driverUrlCtrl.text.trim(),
+                          'adminUpdateUrl': adminUrlCtrl.text.trim(),
                         }, SetOptions(merge: true));
-                        'adminUpdateUrl': adminUrlCtrl.text.trim(),
                         if (ctx.mounted) Navigator.pop(ctx);
                         if (context.mounted) {
                           snack(context, 'تم حفظ إعدادات التحديث الإجباري بنجاح');
@@ -1595,7 +1597,6 @@ TextField(
                         ),
                       ],
                     ),
-              ),
             ],
           );
         },
