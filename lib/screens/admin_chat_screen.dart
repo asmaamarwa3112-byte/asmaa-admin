@@ -35,6 +35,8 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
     _msgCtrl.clear();
     await FirebaseFirestore.instance.collection(widget.chatDocPath).add({
       'sender': 'admin',
+      'senderRole': 'admin',
+      'senderName': 'الإدارة',
       'type': 'text',
       'text': txt,
       'createdAt': FieldValue.serverTimestamp(),
@@ -53,6 +55,8 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
       final bytes = await File(picked.path).readAsBytes();
       await FirebaseFirestore.instance.collection(widget.chatDocPath).add({
         'sender': 'admin',
+        'senderRole': 'admin',
+        'senderName': 'الإدارة',
         'type': 'image',
         'imageBase64': base64Encode(bytes),
         'createdAt': FieldValue.serverTimestamp(),
@@ -71,6 +75,8 @@ class _AdminChatScreenState extends State<AdminChatScreen> {
         if (bytes.length > 500000) return;
         await FirebaseFirestore.instance.collection(widget.chatDocPath).add({
           'sender': 'admin',
+          'senderRole': 'admin',
+          'senderName': 'الإدارة',
           'type': 'audio',
           'audioBase64': base64Encode(bytes),
           'createdAt': FieldValue.serverTimestamp(),
