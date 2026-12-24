@@ -96,13 +96,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           return;
         }
         final d = doc.data()!;
-        prefs.remove('admin_unlocked_v1');
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const AdminAuthGate()),
-        );
-        return;
-      }
       setState(() {
         _livePermissions = Map<String, dynamic>.from(d['permissions'] ?? {});
       });  
@@ -178,7 +171,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         );
        } 
       }  
-
+   });
+    
     _receiptsWatchSub = FirebaseFirestore.instance
         .collection('payment_receipts')
         .snapshots()
