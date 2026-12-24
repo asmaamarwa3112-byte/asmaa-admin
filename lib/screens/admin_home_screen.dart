@@ -177,8 +177,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             'ألغى ${data['clientName'] ?? 'العميل'} الطلب #${change.doc.id.substring(0, 5)}',
         );
        } 
-      }
-    });
+      }  
 
     _receiptsWatchSub = FirebaseFirestore.instance
         .collection('payment_receipts')
