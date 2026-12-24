@@ -98,8 +98,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         final d = doc.data()!;
       setState(() {
         _livePermissions = Map<String, dynamic>.from(d['permissions'] ?? {});
-      });  
-
+      });
+});
     await Geolocator.requestPermission();
     Future<void> pushSupPos(Position pos) async {
       final prefs = await SharedPreferences.getInstance();
