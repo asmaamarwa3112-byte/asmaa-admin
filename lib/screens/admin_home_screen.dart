@@ -75,6 +75,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     _startRealtimeAlerts();
     if (!_isOwner) _initSupervisorTracking();
   }
+      }
+  
 
   Future<void> _initSupervisorTracking() async {
     final prefs = await SharedPreferences.getInstance();
@@ -85,7 +87,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         .doc(widget.staffId)
         .snapshots()
         .listen((doc) {
-      if (!doc.exists || !mounted) return;
+      if (!doc.exists || (doc.data()?['isBlocked'] == true)) {
       final d = doc.data()!;
       if (d['isActive'] == false) {
         prefs.remove('admin_unlocked_v1');
@@ -881,6 +883,19 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   collection: 'drivers',
   docId: doc.id,
 ),
+                          SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF880E4F),
+                    side: const BorderSide(color: Color(0xFF880E4F)),
+                  ),
+                  icon: const Icon(Icons.badge, size: 18),
+                  label: const Text('عرض المستندات والصور (5 صور)'),
+                  onPressed: () => _showDriverDocsDialog(d, doc.id),
+                ),
+              const SizedBox(height: 6),
+
                               ),
                               ElevatedButton(
                                 style: ElevatedButton.styleFrom(
@@ -1280,7 +1295,71 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       ),
     );
   }
-  }                      
+  }  
+  void _showDriverDocsDialog(Map<String, dynamic> d, String phone) {
+    final docsList = [
+      {'title': '1. البطاقة الشخصية (وش)', 'b64': d['idFrontBase64'] ?? d['idCardFront']},
+      {'title': '2. البطاقة الشخصية (ظهر)', 'b64': d['idBackBase64'] ?? d['idCardBack']},
+      {'title': '3. رخصة القيادة', 'b64': d['drivingLicenseBase64'] ?? d['driverLicense']},
+      {'title': '4. رخصة المركبة', 'b64': d['vehicleLicenseBase64'] ?? d['carLicense']},
+      {'title': '5. صورة سيلفي حي للكابتن', 'b64': d['selfieBase64'] ?? d['selfie']},
+    ];
+    showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text('مستندات الكابتن: ${d['name'] ?? phone}',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 430,
+            child: ListView.builder(
+              itemCount: docsList.length,
+              itemBuilder: (_, i) {
+                final item = docsList[i];
+                final b64 = (item['b64'] ?? '').toString();
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(item['title'].toString(),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, color: Color(0xFF880E4F))),
+                        const SizedBox(height: 6),
+                        if (b64.isEmpty)
+                          const Text('لم يتم رفع هذه الصورة بعد ⚠️',
+                              style: TextStyle(color: Colors.red))
+                        else
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.memory(
+                              base64Decode(b64),
+                              height: 180,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إغلاق')),
+          ],
+        ),
+      ),
+    );
+  }
+
 class AsmaaAdminWatermark extends StatefulWidget {
   final Widget child;
   const AsmaaAdminWatermark({super.key, required this.child});
