@@ -1360,6 +1360,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       ),
     );
   }
+}
 
 class AsmaaAdminWatermark extends StatefulWidget {
   final Widget child;
