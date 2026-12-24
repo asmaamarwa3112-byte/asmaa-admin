@@ -75,8 +75,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     _startRealtimeAlerts();
     if (!_isOwner) _initSupervisorTracking();
   }
-      }
-  
 
   Future<void> _initSupervisorTracking() async {
     final prefs = await SharedPreferences.getInstance();
@@ -952,6 +950,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       }
     },
   ),
+],
                             ],
                           ),
                         ],
@@ -1291,14 +1290,14 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       ),
     );
   }
-  }  
+
   void _showDriverDocsDialog(Map<String, dynamic> d, String phone) {
     final docsList = [
       {'title': '1. البطاقة الشخصية (وش)', 'b64': d['idFrontBase64'] ?? d['idCardFront']},
       {'title': '2. البطاقة الشخصية (ظهر)', 'b64': d['idBackBase64'] ?? d['idCardBack']},
       {'title': '3. رخصة القيادة', 'b64': d['drivingLicenseBase64'] ?? d['driverLicense']},
       {'title': '4. رخصة المركبة', 'b64': d['vehicleLicenseBase64'] ?? d['carLicense']},
-      {'title': '5. صورة سيلفي حي للكابتن', 'b64': d['selfieBase64'] ?? d['selfie']},
+      {'title': '5. صورة سيلفي حي للكابتن', 'b64': d['driverPhotoBase64'] ?? d['selfieBase64'] ?? d['selfie']},
     ];
     showDialog(
       context: context,
