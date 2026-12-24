@@ -85,9 +85,17 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         .doc(widget.staffId)
         .snapshots()
         .listen((doc) {
-      if (!doc.exists || (doc.data()?['isBlocked'] == true)) {
-      final d = doc.data()!;
-      if (d['isActive'] == false) {
+              if (!doc.exists ||
+            (doc.data()?['isBlocked'] == true) ||
+            (doc.data()?['isActive'] == false)) {
+          prefs.remove('admin_unlocked_v1');
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (_) => const AdminAuthGate()),
+          );
+          return;
+        }
+        final d = doc.data()!;
         prefs.remove('admin_unlocked_v1');
         Navigator.pushReplacement(
           context,
