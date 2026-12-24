@@ -883,6 +883,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   collection: 'drivers',
   docId: doc.id,
 ),
+        ),
                           SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
