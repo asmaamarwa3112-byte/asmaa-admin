@@ -884,18 +884,15 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   docId: doc.id,
 ),
         ),
-                          SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: const Color(0xFF880E4F),
-                    side: const BorderSide(color: Color(0xFF880E4F)),
-                  ),
-                  icon: const Icon(Icons.badge, size: 18),
-                  label: const Text('عرض المستندات والصور (5 صور)'),
-                  onPressed: () => _showDriverDocsDialog(d, doc.id),
+                                        OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF880E4F),
+                  side: const BorderSide(color: Color(0xFF880E4F)),
                 ),
-              const SizedBox(height: 6),
+                icon: const Icon(Icons.badge, size: 18),
+                label: const Text('عرض المستندات والصور (5 صور)'),
+                onPressed: () => _showDriverDocsDialog(d, doc.id),
+              ),
 
                               ElevatedButton(
                                 style: ElevatedButton.styleFrom(
