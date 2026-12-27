@@ -2890,7 +2890,7 @@ TextField(
       ),
     );
   }
-}
+  
   static Future<void> showDriverActivityDialog(
       BuildContext context, String driverId, String driverName) async {
     await showDialog(
@@ -2941,7 +2941,7 @@ TextField(
       ),
     );
   }
-
+}
   static Future<void> showSupervisorActivityDialog(
       BuildContext context, String supId, String supName) async {
     await showDialog(
@@ -2992,6 +2992,7 @@ TextField(
       ),
     );
   }
+}
 class _ClientsDirectoryAndChatSection extends StatefulWidget {
   final bool isOwner;
   const _ClientsDirectoryAndChatSection({required this.isOwner});
