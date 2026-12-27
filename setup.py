@@ -1,5 +1,6 @@
-import wave, math, struct, re
+import wave, math, struct, re, os
 
+os.makedirs("assets", exist_ok=True)
 with wave.open("assets/alert.mp3", "w") as w:
     w.setnchannels(1)
     w.setsampwidth(2)
@@ -32,6 +33,9 @@ perms = """
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.CAMERA"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -46,11 +50,11 @@ perms = """
         <intent><action android:name="android.intent.action.DIAL"/><data android:scheme="tel"/></intent>
     </queries>
 """
-import os
 os.makedirs("android/app/src/main/res/xml", exist_ok=True)
 with open("android/app/src/main/res/xml/network_security_config.xml", "w", encoding="utf-8") as nf:
     nf.write('<?xml version="1.0" encoding="utf-8"?><network-security-config><base-config cleartextTrafficPermitted="true"><trust-anchors><certificates src="system"/></trust-anchors></base-config></network-security-config>')
 
 mt = mt.replace("<application", perms + '\n    <application android:networkSecurityConfig="@xml/network_security_config"')
+mt = mt.replace("</application>", '    <service android:name="com.baseflow.geolocator.GeolocatorLocationService" android:exported="false" android:foregroundServiceType="location" />\n    </application>')
 with open("android/app/src/main/AndroidManifest.xml", "w", encoding="utf-8") as f:
     f.write(mt)
