@@ -2986,13 +2986,13 @@ TextField(
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
           ],
         ),
       ),
     );
-  
-    }
+  }
+}
 
 class _ClientsDirectoryAndChatSection extends StatefulWidget {
   final bool isOwner;
