@@ -5,8 +5,10 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'screens/admin_home_screen.dart';
 
+const int kCurrentAdminBuild = 2;
 final FlutterLocalNotificationsPlugin adminNotifs =
     FlutterLocalNotificationsPlugin();
 
@@ -14,8 +16,8 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: const FirebaseOptions(
-      apiKey: 'AIzaSyA4355QEY_krkJFE4I8LNCGMAx46dUXDo',
-      appId: '1:234683605477:android:60e6773da39fbcad5cf0c',
+      apiKey: 'AIzaSyAd355QEf_krkJFE4I8LMCGGMAx46dJXDo',
+      appId: '1:234683605477:android:68d67734da39fbcad5cf0c',
       messagingSenderId: '234683605477',
       projectId: 'asmaaelmostafa-83880',
       storageBucket: 'asmaaelmostafa-83880.firebasestorage.app',
@@ -92,20 +94,109 @@ class _AdminAuthGateState extends State<AdminAuthGate> {
     _check();
   }
 
+  Future<bool> _checkForceUpdate() async {
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('app_config')
+          .doc('master')
+          .get();
+      if (!doc.exists) return false;
+      final cfg = doc.data() ?? {};
+      final int minBuild =
+          ((cfg['minAdminVersion'] ?? cfg['adminMinBuild'] ?? 1) as num).toInt();
+      final String updateUrl = (cfg['adminUpdateUrl'] ?? '').toString().trim();
+
+      if (kCurrentAdminBuild < minBuild && updateUrl.isNotEmpty) {
+        if (!mounted) return true;
+        await showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => PopScope(
+            canPop: false,
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18)),
+                title: const Row(
+                  children: [
+                    Icon(Icons.system_update, color: kPrimary),
+                    SizedBox(width: 8),
+                    Text('تحديث إجباري متاح'),
+                  ],
+                ),
+                content: const Text(
+                  'يتوفر إصدار جديد من تطبيق إدارة أسماء المصطفى، يجب التحديث الآن فوق النسخة الحالية للمتابعة.',
+                ),
+                actions: [
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kPrimary,
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.download),
+                      label: const Text('تحديث التطبيق الآن'),
+                      onPressed: () async {
+                        final uri = Uri.tryParse(updateUrl);
+                        if (uri != null) {
+                          await launchUrl(uri,
+                              mode: LaunchMode.externalApplication);
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
   Future<void> _check() async {
+    final needsUpdate = await _checkForceUpdate();
+    if (needsUpdate || !mounted) return;
+
     final prefs = await SharedPreferences.getInstance();
+    final isUnlocked = prefs.getBool('admin_unlocked_v1') == true;
+    final role = prefs.getString('staff_role') ?? 'owner';
+    final staffId = prefs.getString('staff_id') ?? 'OWNER';
+    final staffName = prefs.getString('staff_name') ?? 'المدير العام';
+
+    if (isUnlocked && role == 'supervisor' && staffId.isNotEmpty) {
+      try {
+        final supDoc = await FirebaseFirestore.instance
+            .collection('supervisors')
+            .doc(staffId)
+            .get();
+        if (!supDoc.exists ||
+            supDoc.data()?['isActive'] == false ||
+            supDoc.data()?['isBlocked'] == true) {
+          await prefs.remove('admin_unlocked_v1');
+          if (mounted) setState(() => _loading = false);
+          return;
+        }
+        _permissions =
+            Map<String, dynamic>.from(supDoc.data()?['permissions'] ?? {});
+      } catch (_) {}
+    }
+
     if (mounted) {
       setState(() {
-        _unlocked = prefs.getBool('admin_unlocked_v1') == true;
-        _role = prefs.getString('staff_role') ?? 'owner';
-        _staffId = prefs.getString('staff_id') ?? 'OWNER';
-        _staffName = prefs.getString('staff_name') ?? 'المدير العام';
+        _unlocked = isUnlocked;
+        _role = role;
+        _staffId = staffId;
+        _staffName = staffName;
         _loading = false;
       });
     }
   }
 
-  /// نفس أذونات وإشعارات الكابتن للمشرفين والدعم الفني
   Future<bool> _ensureSupervisorPermissions() async {
     await [
       Permission.location,
@@ -138,7 +229,7 @@ class _AdminAuthGateState extends State<AdminAuthGate> {
     return true;
   }
 
-    Future<void> _login() async {
+  Future<void> _login() async {
     final code = _pinCtrl.text.trim();
     if (!_isSupervisorMode) {
       bool valid = false;
@@ -151,10 +242,14 @@ class _AdminAuthGateState extends State<AdminAuthGate> {
         if (customPin.isNotEmpty) {
           valid = (code == customPin);
         } else {
-          valid = (code == '31121992' || code == '01275232580' || code == '01108575627');
+          valid = (code == '31121992' ||
+              code == '01275232580' ||
+              code == '01108575627');
         }
       } catch (_) {
-        valid = (code == '31121992' || code == '01275232580' || code == '01108575627');
+        valid = (code == '31121992' ||
+            code == '01275232580' ||
+            code == '01108575627');
       }
 
       if (valid) {
@@ -174,7 +269,7 @@ class _AdminAuthGateState extends State<AdminAuthGate> {
         }
       } else {
         _showErr('كلمة مرور المدير العام غير صحيحة');
-      } 
+      }
     } else {
       final phone = _phoneCtrl.text.trim();
       if (phone.length < 11 || code.isEmpty) {
@@ -193,7 +288,7 @@ class _AdminAuthGateState extends State<AdminAuthGate> {
         return;
       }
       final d = doc.data()!;
-      if (d['isActive'] == false) {
+      if (d['isActive'] == false || d['isBlocked'] == true) {
         _showErr('تم إيقاف حساب المشرف من المدير العام');
         return;
       }
