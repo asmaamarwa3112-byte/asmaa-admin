@@ -2992,7 +2992,7 @@ TextField(
       ),
     );
   }
-}
+
 class _ClientsDirectoryAndChatSection extends StatefulWidget {
   final bool isOwner;
   const _ClientsDirectoryAndChatSection({required this.isOwner});
