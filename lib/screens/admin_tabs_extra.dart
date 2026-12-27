@@ -2941,7 +2941,7 @@ TextField(
       ),
     );
   }
-}
+  
   static Future<void> showSupervisorActivityDialog(
       BuildContext context, String supId, String supName) async {
     await showDialog(
