@@ -738,7 +738,7 @@ const SizedBox(height: 12),
                           'category': cat,
                           'lat': double.tryParse(latCtrl.text.trim()) ?? 30.0444,
                           'lng': double.tryParse(lngCtrl.text.trim()) ?? 31.2357,
-                          'assignedDriverIds': isB2BContract ? selectedDriverIds : [],
+                          'assignedDrivers': isB2BContract ? selectedDriverIds : [],
                           'isActive': true,
                           'createdAt': FieldValue.serverTimestamp(),
                         });
@@ -1338,9 +1338,9 @@ const SizedBox(height: 12),
                                 await cd.reference.update({'isActive': v});
                                 await FirebaseFirestore.instance
                                     .collection('app_config')
-                                    .doc('pricing')
+                                    .doc('master')
                                     .set({
-                                  'disabledMap': {nm: !v}
+                                  'disabledServices': {nm: !v}
                                 }, SetOptions(merge: true));
                                 onRefresh();
                               },
@@ -2391,6 +2391,18 @@ TextField(
                       docId: doc.id,
                     ),
                                 ),
+                                   ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.deepPurple,
+                                      foregroundColor: Colors.white),
+                                  icon: const Icon(Icons.history_edu, size: 16),
+                                  label: const Text('سجل نشاطه'),
+                                  onPressed: () => showSupervisorActivityDialog(
+                                    context,
+                                    doc.id,
+                                    (m['name'] ?? 'المشرف').toString(),
+                                  ),
+                                ),
                          if (isOwner) ...[
                           OutlinedButton.icon(
                             icon: const Icon(Icons.security, size: 16),
@@ -2879,6 +2891,107 @@ TextField(
     );
   }
 }
+  static Future<void> showDriverActivityDialog(
+      BuildContext context, String driverId, String driverName) async {
+    await showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text('سجل نشاط الكابتن: $driverName',
+              style: const TextStyle(color: kPrimary, fontWeight: FontWeight.bold, fontSize: 15)),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 380,
+            child: StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('drivers')
+                  .doc(driverId)
+                  .collection('daily_logs')
+                  .orderBy('createdAt', descending: true)
+                  .limit(50)
+                  .snapshots(),
+              builder: (context, snap) {
+                if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+                final docs = snap.data!.docs;
+                if (docs.isEmpty) {
+                  return const Center(child: Text('لا توجد حركات مسجلة لهذا الكابتن بعد'));
+                }
+                return ListView.separated(
+                  itemCount: docs.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (_, i) {
+                    final m = docs[i].data() as Map<String, dynamic>;
+                    return ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.access_time_filled, color: kPrimary, size: 20),
+                      title: Text(m['action']?.toString() ?? '',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      subtitle: Text('${m['dateKey'] ?? ''} | الساعة ${m['timeStr'] ?? ''}\n${m['details'] ?? ''}'),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static Future<void> showSupervisorActivityDialog(
+      BuildContext context, String supId, String supName) async {
+    await showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: Text('سجل نشاط المشرف: $supName',
+              style: const TextStyle(color: kPrimary, fontWeight: FontWeight.bold, fontSize: 15)),
+          content: SizedBox(
+            width: double.maxFinite,
+            height: 380,
+            child: StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('supervisors')
+                  .doc(supId)
+                  .collection('activity_logs')
+                  .orderBy('createdAt', descending: true)
+                  .limit(50)
+                  .snapshots(),
+              builder: (context, snap) {
+                if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+                final docs = snap.data!.docs;
+                if (docs.isEmpty) {
+                  return const Center(child: Text('لا توجد حركات مسجلة لهذا المشرف بعد'));
+                }
+                return ListView.separated(
+                  itemCount: docs.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (_, i) {
+                    final m = docs[i].data() as Map<String, dynamic>;
+                    return ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.admin_panel_settings, color: Colors.deepPurple, size: 20),
+                      title: Text(m['action']?.toString() ?? '',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                      subtitle: Text('${m['dateKey'] ?? ''} | الساعة ${m['timeStr'] ?? ''}'),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+          ],
+        ),
+      ),
+    );
+  }
 class _ClientsDirectoryAndChatSection extends StatefulWidget {
   final bool isOwner;
   const _ClientsDirectoryAndChatSection({required this.isOwner});
