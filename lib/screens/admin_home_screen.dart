@@ -118,28 +118,42 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       }, SetOptions(merge: true));
     }
 
-    _supHeartbeatTimer?.cancel();
-    _supHeartbeatTimer = Timer.periodic(const Duration(seconds: 60), (_) async {
-      try {
-        final pos = await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.high,
-        );
-        _supWorkSecondsToday += 60;
-        await pushSupPos(pos);
-      } catch (_) {}
+    _supPosSub?.cancel();
+    _supPosSub = Geolocator.getPositionStream(
+      locationSettings: AndroidSettings(
+        accuracy: LocationAccuracy.high,
+        distanceFilter: 15,
+        intervalDuration: const Duration(seconds: 45),
+        foregroundNotificationConfig: const ForegroundNotificationConfig(
+          notificationTitle: 'إدارة أسماء المصطفى',
+          notificationText: 'نظام الإشراف والدعم نشط الآن',
+          enableWakeLock: true,
+          enableWifiLock: true,
+        ),
+      ),
+    ).listen((pos) async {
+      _supWorkSecondsToday += 45;
+      await pushSupPos(pos);
     });
   }
 
-  Future<void> _logSupAction(String field) async {
+    Future<void> _logSupAction(String field, {String actionLabel = 'إجراء إداري'}) async {
     if (_isOwner) return;
-    await FirebaseFirestore.instance
-        .collection('supervisors')
-        .doc(widget.staffId)
-        .set({
+    final now = DateTime.now();
+    final timeStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    final ref = FirebaseFirestore.instance.collection('supervisors').doc(widget.staffId);
+    await ref.set({
       'dailyReports': {
         _todayKey: {field: FieldValue.increment(1)}
       }
     }, SetOptions(merge: true));
+    await ref.collection('activity_logs').add({
+      'action': actionLabel,
+      'field': field,
+      'timeStr': timeStr,
+      'dateKey': _todayKey,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
   }
 
   void _startRealtimeAlerts() {
@@ -882,6 +896,19 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   docId: doc.id,
 ),
         ),
+                                                            ElevatedButton.icon(
+                                style: ElevatedButton.styleFrom(
+                                    backgroundColor: Colors.deepPurple,
+                                    foregroundColor: Colors.white),
+                                icon: const Icon(Icons.history_edu, size: 16),
+                                label: const Text('سجل نشاطه'),
+                                onPressed: () => AdminExtraTabs.showDriverActivityDialog(
+                                  context,
+                                  doc.id,
+                                  (d['name'] ?? 'الكابتن').toString(),
+                                ),
+                              ),
+                              
                                         OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: const Color(0xFF880E4F),
@@ -1074,7 +1101,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     'passwordHash': hash,
                     'governorate': gov,
                     'zone': zoneC.text.trim(),
-                    'specialty': spec,
+                    'specialty': spec == 'b2b_only' ? 'normal' : spec,
+                    'isB2BOnly': spec == 'b2b_only',
                     'vehicleType': 'bike',
                     'gender': 'male',
                     'customMaxDebt': double.tryParse(debtC.text) ?? 0,
@@ -1260,7 +1288,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     'zone': zoneC.text.trim(),
                     'governorate': gov,
                     'customMaxDebt': double.tryParse(debtC.text) ?? 0,
-                    'specialty': spec,
+                    'specialty': spec == 'b2b_only' ? 'normal' : spec,
+                    'isB2BOnly': spec == 'b2b_only',
                     'assignedStoreId': storeId,
                     'assignedStoreName': storeName,
                   });
