@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'dart:io';
+import 'package:image_picker/image_picker.dart';
 
 class AdminCatalogManager {
   static const Color kPrimary = Color(0xFF880E4F);
@@ -236,7 +238,8 @@ class AdminCatalogManager {
     bool isB2B = existingData?['isB2B'] == true;
     bool isOpen = existingData?['isOpen'] != false;
     List<String> assignedDrivers = List<String>.from(existingData?['assignedDrivers'] ?? []);
-
+    String contractB64 = (existingData?['contractBase64'] ?? '').toString();
+       
     final customSnap = await FirebaseFirestore.instance.collection('custom_categories').get();
     final List<String> allCategories = ['مطاعم', 'سوبرماركت', 'صيدليات'];
     for (final d in customSnap.docs) {
@@ -314,6 +317,42 @@ class AdminCatalogManager {
                   TextField(controller: addrCtrl, decoration: const InputDecoration(labelText: 'العنوان بالتفصيل', border: OutlineInputBorder())),
                   const SizedBox(height: 8),
                   TextField(controller: prepCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'مدة التجهيز (دقيقة)', border: OutlineInputBorder())),
+                                    if (isB2B) ...[
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(foregroundColor: kPrimary, side: const BorderSide(color: kPrimary)),
+                            icon: const Icon(Icons.upload_file, size: 18),
+                            label: Text(contractB64.isEmpty ? 'رفع صورة العقد / العهدة' : 'تحديث صورة العقد ✓', style: const TextStyle(fontSize: 12)),
+                            onPressed: () async {
+                              final img = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 50, maxWidth: 900);
+                              if (img != null) {
+                                final bytes = await File(img.path).readAsBytes();
+                                setS(() => contractB64 = base64Encode(bytes));
+                              }
+                            },
+                          ),
+                        ),
+                        if (contractB64.isNotEmpty) ...[
+                          const SizedBox(width: 6),
+                          IconButton(
+                            tooltip: 'معاينة العقد',
+                            icon: const Icon(Icons.visibility, color: Colors.green),
+                            onPressed: () {
+                              showDialog(
+                                context: ctx,
+                                builder: (_) => Dialog(
+                                  child: InteractiveViewer(child: Image.memory(base64Decode(contractB64))),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                  ],
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('متجر B2B (تعاقد رسمي وحساب خاص)', style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
@@ -415,6 +454,7 @@ class AdminCatalogManager {
                     'commissionValue': double.tryParse(commValCtrl.text.trim()) ?? 0,
                     'vatRate': double.tryParse(vatCtrl.text.trim()) ?? 14,
                     'assignedDrivers': assignedDrivers,
+                    'contractBase64': contractB64,
                     'isOpen': isOpen,
                     'isActive': true,
                     'updatedAt': FieldValue.serverTimestamp(),
@@ -626,7 +666,8 @@ class AdminCatalogManager {
                                     try {
                                       await FirebaseFirestore.instance.collection('app_config').doc('general').set({'googlePlacesApiKey': key}, SetOptions(merge: true));
                                       final query = Uri.encodeComponent('$selectedCategory في $area');
-                                      final url = Uri.parse('https://googleapis.com');
+                                      final url = Uri.parse(
+                                      'https://googleapis.com');
                                       final res = await http.get(url);
                                       final body = jsonDecode(res.body) as Map<String, dynamic>;
                                       final results = (body['results'] as List?) ?? [];
