@@ -7,6 +7,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'screens/admin_home_screen.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 const int kCurrentAdminBuild = 2;
 final FlutterLocalNotificationsPlugin adminNotifs =
