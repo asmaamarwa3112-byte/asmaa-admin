@@ -107,7 +107,10 @@ class _AdminAuthGateState extends State<AdminAuthGate> {
           ((cfg['minAdminVersion'] ?? cfg['adminMinBuild'] ?? 1) as num).toInt();
       final String updateUrl = (cfg['adminUpdateUrl'] ?? '').toString().trim();
 
-      if (kCurrentAdminBuild < minBuild && updateUrl.isNotEmpty) {
+      final info = await PackageInfo.fromPlatform();
+      final int currentBuild = int.tryParse(info.buildNumber) ?? 1;
+      if (currentBuild < minBuild && updateUrl.isNotEmpty) {
+
         if (!mounted) return true;
         await showDialog(
           context: context,
