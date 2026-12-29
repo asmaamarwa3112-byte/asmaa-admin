@@ -14,12 +14,42 @@ with wave.open("assets/alert.mp3", "w") as w:
 
 with open("android/app/build.gradle.kts", "r") as f:
     gt = f.read()
+
+signing_imports = """import java.util.Properties
+import java.io.FileInputStream
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+"""
+gt = signing_imports + "\n" + gt
 gt = gt.replace("flutter.compileSdkVersion", "36")
 gt = gt.replace("flutter.minSdkVersion", "23")
 gt = gt.replace("flutter.targetSdkVersion", "36")
 gt = re.sub(r"compileOptions\s*\{", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", gt)
-gt = re.sub(r"buildTypes\s*\{", "buildTypes {\n        getByName(\"release\") {\n            isMinifyEnabled = false\n            isShrinkResources = false\n        }", gt)
-gt = re.sub(r"android\s*\{", "android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }", gt)
+gt = re.sub(r"android\s*\{", """android {
+    signingConfigs {
+        create("release") {
+            keyAlias = keystoreProperties.getProperty("keyAlias")
+            keyPassword = keystoreProperties.getProperty("keyPassword")
+            storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
+            storePassword = keystoreProperties.getProperty("storePassword")
+        }
+    }
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }""", gt)
+gt = re.sub(r"buildTypes\s*\{", """buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+            isShrinkResources = false
+        }""", gt)
+gt = gt.replace("signingConfig = signingConfigs.getByName(\"debug\")", "signingConfig = signingConfigs.getByName(\"release\")")
+
 if "desugar_jdk_libs" not in gt:
     gt += "\ndependencies {\n    coreLibraryDesugaring(\"com.android.tools:desugar_jdk_libs:2.1.4\")\n}\n"
 with open("android/app/build.gradle.kts", "w") as f:
