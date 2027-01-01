@@ -1000,6 +1000,11 @@ const SizedBox(height: 12),
         TextEditingController(text: (s['b2bTier3Driver'] ?? '').toString());
     final t3Adm =
         TextEditingController(text: (s['b2bTier3Admin'] ?? '').toString());
+    final pkg5Price =
+        TextEditingController(text: (s['offerPkg5Price'] ?? '100').toString());
+    final pkg10Price =
+        TextEditingController(text: (s['offerPkg10Price'] ?? '180').toString());
+    final extraCredits = TextEditingController(text: '0');
 
     await showDialog(
       context: context,
@@ -1093,7 +1098,7 @@ const SizedBox(height: 12),
                             decoration:
                                 const InputDecoration(labelText: 'المندوب'))),
                     const SizedBox(width: 4),
-                    Expanded(
+                                        Expanded(
                         child: TextField(
                             controller: t3Adm,
                             keyboardType: TextInputType.number,
@@ -1101,6 +1106,31 @@ const SizedBox(height: 12),
                                 const InputDecoration(labelText: 'المدير'))),
                   ],
                 ),
+                const Divider(),
+                const Text('تسعيرة باقات العروض لهذا المتجر:',
+                    style: TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
+                Row(
+                  children: [
+                    Expanded(
+                        child: TextField(
+                            controller: pkg5Price,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                                labelText: 'سعر باقة 5 عروض (ج)'))),
+                    const SizedBox(width: 6),
+                    Expanded(
+                        child: TextField(
+                            controller: pkg10Price,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                                labelText: 'سعر باقة 10 عروض (ج)'))),
+                  ],
+                ),
+                TextField(
+                    controller: extraCredits,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                        labelText: 'إضافة رصيد عروض يدوي للمتجر الآن (0 = لا يوجد)')),
               ],
             ),
           ),
@@ -1112,6 +1142,7 @@ const SizedBox(height: 12),
               style: ElevatedButton.styleFrom(
                   backgroundColor: kPrimary, foregroundColor: Colors.white),
               onPressed: () async {
+                final int addCr = int.tryParse(extraCredits.text.trim()) ?? 0;
                 await FirebaseFirestore.instance
                     .collection('stores')
                     .doc(storeId)
@@ -1127,9 +1158,12 @@ const SizedBox(height: 12),
                   'b2bTier3Total': double.tryParse(t3Tot.text) ?? 0,
                   'b2bTier3Driver': double.tryParse(t3Drv.text) ?? 0,
                   'b2bTier3Admin': double.tryParse(t3Adm.text) ?? 0,
+                  'offerPkg5Price': double.tryParse(pkg5Price.text) ?? 100,
+                  'offerPkg10Price': double.tryParse(pkg10Price.text) ?? 180,
+                  if (addCr > 0) 'offerCredits': FieldValue.increment(addCr),
                 }, SetOptions(merge: true));
                 if (ctx.mounted) Navigator.pop(ctx);
-                snack(context, 'تم حفظ التسعيرة الخاصة للمتجر');
+                snack(context, 'تم حفظ تسعيرة المتجر وباقات العروض بنجاح');
               },
               child: const Text('حفظ'),
             ),
@@ -2524,9 +2558,26 @@ TextField(
                             leading: const Icon(Icons.notifications_active, color: Colors.deepOrange),
                             title: Text(ndata['title']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                             subtitle: Text(ndata['body']?.toString() ?? '', style: const TextStyle(fontSize: 11)),
-                            trailing: IconButton(
-                              icon: const Icon(Icons.check_circle, color: Colors.green),
-                              onPressed: () => nd.reference.update({'isRead': true}),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: 'تمت القراءة',
+                                  icon: const Icon(Icons.check_circle, color: Colors.green),
+                                  onPressed: () => nd.reference.update({'isRead': true}),
+                                ),
+                                if (isOwner)
+                                  IconButton(
+                                    tooltip: 'حذف نهائي (للمدير فقط)',
+                                    icon: const Icon(Icons.delete_forever, color: Colors.red),
+                                    onPressed: () async {
+                                      await nd.reference.delete();
+                                      if (context.mounted) {
+                                        snack(context, 'تم حذف التنبيه نهائياً');
+                                      }
+                                    },
+                                  ),
+                              ],
                             ),
                           );
                         }),
@@ -2535,6 +2586,80 @@ TextField(
                   );
                 },
               ),
+              if (isOwner)
+                StreamBuilder<QuerySnapshot>(
+                  stream: FirebaseFirestore.instance
+                      .collection('offer_package_requests')
+                      .where('status', isEqualTo: 'pending')
+                      .snapshots(),
+                  builder: (context, pkgSnap) {
+                    final reqs = pkgSnap.data?.docs ?? [];
+                    if (reqs.isEmpty) return const SizedBox.shrink();
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.purple.shade50,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: kPrimary),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('طلبات شحن باقات عروض المتاجر (${reqs.length}):',
+                              style: const TextStyle(fontWeight: FontWeight.bold, color: kPrimary)),
+                          ...reqs.map((rDoc) {
+                            final r = rDoc.data() as Map<String, dynamic>;
+                            final int count = ((r['offersCount'] ?? 5) as num).toInt();
+                            final b64 = (r['receiptBase64'] ?? '').toString();
+                            return Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(8),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('${r['storeName'] ?? ''} — باقة $count عروض (${r['price'] ?? 0} ج)',
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
+                                    if (b64.isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(vertical: 6),
+                                        child: Image.memory(base64Decode(b64), height: 120),
+                                      ),
+                                    Row(
+                                      children: [
+                                        ElevatedButton(
+                                          style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
+                                          onPressed: () async {
+                                            await FirebaseFirestore.instance
+                                                .collection('stores')
+                                                .doc(r['storeId'].toString())
+                                                .set({
+                                              'offerCredits': FieldValue.increment(count),
+                                            }, SetOptions(merge: true));
+                                            await rDoc.reference.update({'status': 'approved'});
+                                            if (context.mounted) {
+                                              snack(context, 'تم شحن $count عروض للمتجر بنجاح');
+                                            }
+                                          },
+                                          child: const Text('اعتماد وشحن الرصيد'),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        IconButton(
+                                          icon: const Icon(Icons.delete, color: Colors.red),
+                                          onPressed: () => rDoc.reference.delete(),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
+                    );
+                  },
+                ),
             _DriversChatSearchSection(),
             const Divider(),
             _StoresChatSearchSection(),
