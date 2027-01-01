@@ -20,6 +20,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+      - run: rm -rf web
       - run: flutter create --org com.asmaa.admin --project-name asmaa_admin .
       - run: mkdir -p assets android/app web/icons
       - run: cp -f logo.png assets/logo.png || true
