@@ -1004,6 +1004,8 @@ const SizedBox(height: 12),
         TextEditingController(text: (s['offerPkg5Price'] ?? '100').toString());
     final pkg10Price =
         TextEditingController(text: (s['offerPkg10Price'] ?? '180').toString());
+    final storeCommPct =
+        TextEditingController(text: (s['commissionValue'] ?? '5').toString());
     final extraCredits = TextEditingController(text: '0');
 
     await showDialog(
@@ -1127,6 +1129,11 @@ const SizedBox(height: 12),
                   ],
                 ),
                 TextField(
+                    controller: storeCommPct,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(
+                        labelText: 'نسبة عمولة الإدارة من فاتورة المتجر (%) — الافتراضي 5%')),
+                TextField(
                     controller: extraCredits,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
@@ -1158,6 +1165,8 @@ const SizedBox(height: 12),
                   'b2bTier3Total': double.tryParse(t3Tot.text) ?? 0,
                   'b2bTier3Driver': double.tryParse(t3Drv.text) ?? 0,
                   'b2bTier3Admin': double.tryParse(t3Adm.text) ?? 0,
+                  'commissionType': 'percent',
+                  'commissionValue': double.tryParse(storeCommPct.text) ?? 5,
                   'offerPkg5Price': double.tryParse(pkg5Price.text) ?? 100,
                   'offerPkg10Price': double.tryParse(pkg10Price.text) ?? 180,
                   if (addCr > 0) 'offerCredits': FieldValue.increment(addCr),
