@@ -101,3 +101,9 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Publish Fixed Direct APK Link
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          files: build/app/outputs/flutter-apk/app-release.apk
+          
