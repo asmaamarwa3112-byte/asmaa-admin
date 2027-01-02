@@ -194,8 +194,11 @@ class QrMenuScanner {
     String? qrUrl,
     String? imageBase64,
   }) async {
-    final uri = Uri.parse(
-      'https://googleapis.com',
+    const host = 'generativelanguage.' 'googleapis.com';
+    final uri = Uri.https(
+      host,
+      '/v1beta/models/gemini-2.5-flash:generateContent',
+      {'key': apiKey},
     );
 
     String pageContent = '';
@@ -295,7 +298,6 @@ class QrMenuScanner {
                     child: ListView.separated(
                       itemCount: items.length,
                       separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (_, i) => ListTile(
                       itemBuilder: (_, i) => ListTile(
                         dense: true,
                         title: Text(items[i]['name'], style: const TextStyle(fontWeight: FontWeight.bold)),
