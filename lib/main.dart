@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:geolocator/geolocator.dart';
@@ -24,24 +25,26 @@ void main() async {
       storageBucket: 'asmaaelmostafa-83880.firebasestorage.app',
     ),
   );
-  try {
-    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
-    await adminNotifs.initialize(
-      const InitializationSettings(android: androidInit),
-    );
-    const channel = AndroidNotificationChannel(
-      'asmaa_admin_alerts_v1',
-      'تنبيهات إدارة أسماء المصطفى',
-      description: 'إشعارات الطلبات الجديدة والكباتن والدعم',
-      importance: Importance.max,
-      playSound: true,
-      enableVibration: true,
-    );
-    await adminNotifs
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(channel);
-  } catch (_) {}
+  if (!kIsWeb) {
+    try {
+      const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+      await adminNotifs.initialize(
+        const InitializationSettings(android: androidInit),
+      );
+      const channel = AndroidNotificationChannel(
+        'asmaa_admin_alerts_v1',
+        'تنبيهات إدارة أسماء المصطفى',
+        description: 'إشعارات الطلبات الجديدة والكباتن والدعم',
+        importance: Importance.max,
+        playSound: true,
+        enableVibration: true,
+      );
+      await adminNotifs
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.createNotificationChannel(channel);
+    } catch (_) {}
+  }
   runApp(const AsmaaAdminApp());
 }
 
@@ -96,6 +99,7 @@ class _AdminAuthGateState extends State<AdminAuthGate> {
   }
 
   Future<bool> _checkForceUpdate() async {
+    if (kIsWeb) return false;
     try {
       final doc = await FirebaseFirestore.instance
           .collection('app_config')
@@ -110,7 +114,6 @@ class _AdminAuthGateState extends State<AdminAuthGate> {
       final info = await PackageInfo.fromPlatform();
       final int currentBuild = int.tryParse(info.buildNumber) ?? 1;
       if (currentBuild < minBuild && updateUrl.isNotEmpty) {
-
         if (!mounted) return true;
         await showDialog(
           context: context,
@@ -202,6 +205,7 @@ class _AdminAuthGateState extends State<AdminAuthGate> {
   }
 
   Future<bool> _ensureSupervisorPermissions() async {
+    if (kIsWeb) return true;
     await [
       Permission.location,
       Permission.camera,
