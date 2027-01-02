@@ -10,6 +10,8 @@ import 'admin_catalog_manager.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
+import 'package:http/http.dart' as http;
+import 'qr_menu_scanner.dart';
 
 class AdminExtraTabs {
   static const Color kPrimary = Color(0xFF880E4F);
@@ -661,6 +663,85 @@ const SizedBox(height: 12),
                           ),
                         );
                       },
+                    ),
+                    const SizedBox(height: 6),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.blue.shade800,
+                          side: BorderSide(color: Colors.blue.shade800),
+                        ),
+                        icon: const Icon(Icons.map),
+                        label: const Text('اختيار من خرائط جوجل (لصق رابط الموقع)'),
+                        onPressed: () async {
+                          final linkCtrl = TextEditingController();
+                          await showDialog(
+                            context: ctx,
+                            builder: (gCtx) => Directionality(
+                              textDirection: TextDirection.rtl,
+                              child: AlertDialog(
+                                title: const Text('تحديد الموقع من خرائط جوجل', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                                content: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ElevatedButton.icon(
+                                      style: ElevatedButton.styleFrom(backgroundColor: Colors.blue.shade700, foregroundColor: Colors.white),
+                                      icon: const Icon(Icons.open_in_new, size: 18),
+                                      label: const Text('1. افتح تطبيق خرائط جوجل'),
+                                      onPressed: () async {
+                                        final uri = Uri.parse('https://google.com{latCtrl.text},${lngCtrl.text}');
+                                        await launchUrl(uri, mode: LaunchMode.externalApplication);
+                                      },
+                                    ),
+                                    const SizedBox(height: 10),
+                                    const Text('2. اختر المحل ثم اضغط مشاركة -> نسخ الرابط والصقه هنا:', style: TextStyle(fontSize: 12)),
+                                    const SizedBox(height: 6),
+                                    TextField(
+                                      controller: linkCtrl,
+                                      decoration: const InputDecoration(
+                                        hintText: 'الصق رابط جوجل مابس أو الإحداثيات هنا...',
+                                        border: OutlineInputBorder(),
+                                        isDense: true,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(gCtx), child: const Text('إلغاء')),
+                                  ElevatedButton(
+                                    style: ElevatedButton.styleFrom(backgroundColor: kPrimary, foregroundColor: Colors.white),
+                                    onPressed: () async {
+                                      String raw = linkCtrl.text.trim();
+                                      if (raw.isEmpty) return;
+                                      if (raw.contains('goo.gl') || raw.contains('maps.app')) {
+                                        try {
+                                          final req = http.Request('GET', Uri.parse(raw))..followRedirects = false;
+                                          final res = await req.send();
+                                          final loc = res.headers['location'];
+                                          if (loc != null) raw = loc;
+                                        } catch (_) {}
+                                      }
+                                      final match = RegExp(r'(-?\d{1,2}\.\d+)[,\s]+(-?\d{1,3}\.\d+)').firstMatch(raw);
+                                      if (match != null) {
+                                        setSt(() {
+                                          latCtrl.text = double.parse(match.group(1)!).toStringAsFixed(6);
+                                          lngCtrl.text = double.parse(match.group(2)!).toStringAsFixed(6);
+                                        });
+                                        if (gCtx.mounted) Navigator.pop(gCtx);
+                                        if (context.mounted) snack(context, 'تم التقاط إحداثيات خرائط جوجل بنجاح ✅');
+                                      } else {
+                                        if (context.mounted) snack(context, 'تأكد من لصق رابط خرائط جوجل بشكل صحيح', isError: true);
+                                      }
+                                    },
+                                    child: const Text('تأكيد الإحداثيات'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -2856,6 +2937,23 @@ const SizedBox(height: 12),
               height: 440,
               child: Column(
                 children: [
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.teal.shade800,
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.qr_code_scanner),
+                      label: const Text('تحديث المنيو والعروض تلقائياً عبر QR المتجر'),
+                      onPressed: () => QrMenuScanner.scanAndImportMenu(
+                        context: context,
+                        storeId: storeId,
+                        storeName: storeName,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
