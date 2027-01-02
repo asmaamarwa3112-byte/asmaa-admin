@@ -1448,6 +1448,8 @@ const SizedBox(height: 12),
                 text: (cfg['minClientVersion'] ?? 1).toString());
             final driverVerCtrl = TextEditingController(
                 text: (cfg['minDriverVersion'] ?? 1).toString());
+            final adminVerCtrl = TextEditingController(
+                text: (cfg['minAdminVersion'] ?? 1).toString());
             final clientUrlCtrl = TextEditingController(
                 text: (cfg['clientUpdateUrl'] ?? '').toString());
             final driverUrlCtrl = TextEditingController(
@@ -1506,12 +1508,23 @@ const SizedBox(height: 12),
                         ),
                         const SizedBox(height: 8),
 TextField(
-  controller: adminUrlCtrl,
-  decoration: const InputDecoration(
-    labelText: 'رابط تحديث تطبيق الإدارة (Drive / GitHub)',
-    border: OutlineInputBorder(),
-  ),
-),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: adminVerCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'أقل إصدار مسموح لتطبيق الإدارة والمشرفين (مثال: 2)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextField(
+                          controller: adminUrlCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'رابط تحديث تطبيق الإدارة (Drive / GitHub)',
+                            border: OutlineInputBorder(),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -1530,6 +1543,7 @@ TextField(
                             .set({
                           'minClientVersion': int.tryParse(clientVerCtrl.text.trim()) ?? 1,
                           'minDriverVersion': int.tryParse(driverVerCtrl.text.trim()) ?? 1,
+                          'minAdminVersion': int.tryParse(adminVerCtrl.text.trim()) ?? 1,
                           'clientUpdateUrl': clientUrlCtrl.text.trim(),
                           'driverUpdateUrl': driverUrlCtrl.text.trim(),
                           'adminUpdateUrl': adminUrlCtrl.text.trim(),
