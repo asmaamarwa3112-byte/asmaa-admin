@@ -1507,7 +1507,6 @@ const SizedBox(height: 12),
                           ),
                         ),
                         const SizedBox(height: 8),
-TextField(
                         const SizedBox(height: 12),
                         TextField(
                           controller: adminVerCtrl,
